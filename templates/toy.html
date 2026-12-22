@@ -1,0 +1,1563 @@
+{% extends "base.html" %}
+{% block title %}{{ toy.name }} — Exhibit Passport · ART TOYS MUSEUM{% endblock %}
+
+{% block content %}
+<!-- Three.js CDN and GLTFLoader -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+
+<div class="passport-container">
+
+  <!-- Навигационная цепочка и быстрые действия -->
+  <header class="passport-header-nav">
+    <div class="breadcrumbs">
+      <a href="/" class="crumb-link">Home</a>
+      <span class="crumb-sep">/</span>
+      <a href="/collection" class="crumb-link">Collection</a>
+      {% if toy.brand %}
+      <span class="crumb-sep">/</span>
+      <a href="/collection?brand={{ toy.brand | urlencode }}" class="crumb-link highlight">{{ toy.brand }}</a>
+      {% endif %}
+      <span class="crumb-sep">/</span>
+      <span class="crumb-current">{{ toy.inventory_number or toy.name }}</span>
+    </div>
+
+   <div class="passport-top-actions">
+      {% if isAdmin %}
+      <a href="/admin?edit={{ toy.id }}&amp;return={{ ('/toy/' + toy.id) | urlencode }}" onclick="window.location.href='/admin?edit={{ toy.id }}&return='+encodeURIComponent(window.location.pathname+window.location.search+window.location.hash); return false;" class="action-btn" title="Редактировать карточку в панели хранителя" style="text-decoration:none; background:var(--text); color:#fff; border-color:var(--text);">
+        <span>✎</span> Редактировать
+      </a>
+      <button type="button" class="action-btn qr-btn" onclick="openQRCodeModal()" title="Музейный QR-код экспоната">
+       <span>☵</span> QR-код
+      </button>
+       <a href="/toy/{{ toy.id }}/label" target="_blank" class="action-btn" title="Музейная печатная этикетка с QR-кодом для витрины">
+       <span>🏷</span> Этикетка
+      </a>
+      {% endif %}
+      <button type="button" class="action-btn favorite-btn" id="favBtn" onclick="toggleFavorite({{ toy.id }}, '{{ toy.name }}', '{{ toy.inventory_number }}', '{{ toy.image_path }}')" title="Save to personal collection">
+        <span id="favIcon">☆</span> <span id="favLabel">Save</span>
+      </button>
+      <button type="button" class="action-btn" onclick="window.print()" title="Print exhibit passport">
+        <span>⎙</span> Print Passport
+      </button>
+      {% if isAdmin and toy.inventory_number %}
+      <button type="button" class="action-btn" onclick="copyInventoryNumber('{{ toy.inventory_number }}')" id="copyBtn" title="Скопировать номер">
+        <span>📋</span> {{ toy.inventory_number }}
+      </button>
+      {% endif %}
+    </div>
+  </header>
+
+  <!-- Главный паспортный макет -->
+  <article class="museum-passport" id="printablePassport">
+
+    <!-- Левая колонка: Витрина с артефактом и 3D-интерактив -->
+    <div class="passport-showcase">
+
+      <!-- Переключатель режима: 2D Фотоархив / 3D-Инспекция -->
+      <div class="viewport-mode-switcher">
+        <button type="button" class="mode-tab-btn active" id="tabPhoto" onclick="switchShowcaseMode('photo')">
+          <span>📷</span> Photo Archive
+        </button>
+        <button type="button" class="mode-tab-btn" id="tab3D" onclick="switchShowcaseMode('3d')">
+          <span class="mode-3d-glyph">◈</span> 3D Inspect 360°
+          {% if toy.model_3d_url %}
+          <span class="badge-new-glow" style="background:var(--cobalt); color:#fff; font-weight:600;">GLB 3D</span>
+          {% else %}
+          <span class="badge-new-glow">WebGL</span>
+          {% endif %}
+        </button>
+      </div>
+
+      <div class="showcase-frame" id="showcaseFrame">
+        <div class="frame-ambient-glow" id="frameGlow"></div>
+        
+        <!-- Верхние переключатели студийного света витрины -->
+        <div class="lighting-controls">
+          <span class="light-hint">Gallery light:</span>
+          <button type="button" class="light-pill active" onclick="setStudioLight('ambient')" title="Ambient gallery light">Ambient</button>
+          <button type="button" class="light-pill" onclick="setStudioLight('cyber')" title="Cyber neon">Neon</button>
+          <button type="button" class="light-pill" onclick="setStudioLight('gold')" title="Warm gallery gold">Gold</button>
+        </div>
+
+        <!-- 1. Фото-виджет (2D) -->
+        <div class="frame-glass" id="photoView">
+          {% if toy.image_path %}
+          <img
+            src="{{ toy.image_path | photo_url }}"
+            alt="{{ toy.name }}"
+            class="artifact-photo"
+            id="artifactImage"
+            loading="eager"
+            onerror="this.src='/static/placeholder.svg'"
+          >
+          {% else %}
+          <div class="artifact-placeholder">
+            <span class="placeholder-glyph">◈</span>
+            <p>Photo archive in progress</p>
+          </div>
+          {% endif %}
+        </div>
+
+        <!-- Галерея ракурсов при наличии нескольких фото -->
+        {% if toy.photos and toy.photos.length > 1 %}
+        <div class="photo-thumbnails-strip" style="display:flex; gap:8px; margin:10px 0; padding:4px 2px; flex-wrap:wrap;">
+          {% for p in toy.photos %}
+          <button
+            type="button"
+            onclick="switchArtifactPhoto('{{ p | photo_url }}', this)"
+            class="photo-thumb-btn {% if loop.first or p == toy.image_path %}active{% endif %}"
+            style="border:2px solid {% if loop.first or p == toy.image_path %}var(--mint){% else %}var(--line){% endif %}; background:var(--surface); border-radius:8px; padding:0; overflow:hidden; width:58px; height:58px; flex-shrink:0; cursor:pointer; transition:all 0.2s;"
+            title="Angle {{ loop.index }}"
+          >
+            <img src="{{ p | photo_url }}" alt="Angle {{ loop.index }}" style="width:100%; height:100%; object-fit:cover; display:block;">
+          </button>
+          {% endfor %}
+        </div>
+        <script>
+          function switchArtifactPhoto(src, btn) {
+            const img = document.getElementById('artifactImage');
+            if (img) img.src = src;
+            document.querySelectorAll('.photo-thumb-btn').forEach(b => {
+              b.style.borderColor = 'var(--line)';
+              b.classList.remove('active');
+            });
+            if (btn) {
+              btn.style.borderColor = 'var(--mint)';
+              btn.classList.add('active');
+            }
+          }
+        </script>
+        {% endif %}
+
+        <!-- 2. Three.js 3D WebGL интерактивная сцена (360° вращение, макро-зум) -->
+        <div class="frame-glass three-viewport" id="threeView" style="display: none;">
+          <div id="threeCanvasContainer" class="three-canvas-holder"></div>
+          <div class="three-hint-overlay">
+            <span>🖱 Drag to rotate 360° · Scroll to zoom</span>
+          </div>
+        </div>
+
+        <!-- Интерактивные манипуляторы осмотра для 2D -->
+        <div class="showcase-interactive-bar" id="photoControlsBar">
+          <button type="button" class="tool-btn" onclick="rotateArtifact(-15)" title="Rotate left">↺ -15°</button>
+          <button type="button" class="tool-btn" onclick="resetArtifactView()" title="Reset angle">⌖ Reset</button>
+          <button type="button" class="tool-btn" onclick="rotateArtifact(15)" title="Rotate right">↻ +15°</button>
+          <button type="button" class="tool-btn zoom-btn" onclick="toggleZoom()" id="zoomBtn" title="Zoom in">🔍 Zoom</button>
+        </div>
+
+        <!-- Инструменты для 3D инспекции фактур и гравировок -->
+        <div class="three-inspection-panel" id="threeControlsBar" style="display: none;">
+          <div class="three-materials-row">
+            <span class="three-sublabel">Vinyl finish:</span>
+            <button type="button" class="mat-btn active" onclick="set3DMaterial('chrome')">Chrome</button>
+            <button type="button" class="mat-btn" onclick="set3DMaterial('matte')">Matte</button>
+            <button type="button" class="mat-btn" onclick="set3DMaterial('neon')">Cyber Neon</button>
+          </div>
+          <div class="three-camera-row">
+            <button type="button" class="three-action-btn" onclick="focus3DMacro('seam')">🔍 Mold Seams</button>
+            <button type="button" class="three-action-btn" onclick="focus3DMacro('engraving')">🔍 Engraving</button>
+            <button type="button" class="three-action-btn" onclick="reset3DCamera()">⌖ Overview</button>
+            <button type="button" class="three-action-btn" id="turntableBtn" onclick="toggleTurntable()">↻ Spin</button>
+          </div>
+        </div>
+
+        <div class="showcase-badge-strip">
+          <span class="archive-seal">OFFICIAL ARCHIVE SPECIMEN</span>
+          {% if isAdmin and toy.inventory_number %}
+          <span class="archive-number">{{ toy.inventory_number }}</span>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- Быстрый интерактив под фото -->
+      <div class="showcase-footer">
+        <div class="showcase-qr-card">
+          <div class="mini-qr" aria-hidden="true">
+            <svg viewBox="0 0 36 36" class="qr-svg">
+              <rect width="36" height="36" fill="#FFFFFF"/>
+              <rect x="3" y="3" width="10" height="10" fill="#1F2430"/>
+              <rect x="5" y="5" width="6" height="6" fill="#FFFFFF"/>
+              <rect x="23" y="3" width="10" height="10" fill="#1F2430"/>
+              <rect x="25" y="5" width="6" height="6" fill="#FFFFFF"/>
+              <rect x="3" y="23" width="10" height="10" fill="#1F2430"/>
+              <rect x="5" y="25" width="6" height="6" fill="#FFFFFF"/>
+              <rect x="16" y="6" width="4" height="4" fill="#1c7c66"/>
+              <rect x="16" y="16" width="4" height="4" fill="#1F2430"/>
+              <rect x="26" y="16" width="6" height="4" fill="#1c7c66"/>
+              <rect x="16" y="26" width="8" height="4" fill="#1F2430"/>
+              <rect x="28" y="26" width="4" height="6" fill="#5951a6"/>
+            </svg>
+          </div>
+          <div class="qr-copy">
+            <small>DIGITAL TAG</small>
+            {% if isAdmin and toy.inventory_number %}
+            <b>{{ toy.inventory_number }}</b>
+            {% else %}
+            <b>ART TOYS MUSEUM</b>
+            {% endif %}
+          </div>
+        </div>
+
+        <a href="/scan" class="showcase-scan-link">
+          <span>◎</span> Find similar with scanner ↗
+        </a>
+      </div>
+    </div>
+
+    <!-- Правая колонка: Структурированный паспорт артефакта -->
+    <div class="passport-dossier">
+
+      <!-- Раздел 1: Идентификация и Титул -->
+      <section class="dossier-section dossier-header">
+        <div class="dossier-eyebrow">
+          <span class="status-indicator"></span>
+          <span>DESIGNER TOY MUSEUM REGISTRY</span>
+        </div>
+        <h1 class="artifact-title">{{ toy.name or 'Untitled' }}</h1>
+        <p class="artifact-subline">
+          {% if toy.brand %}
+          <a href="/collection?brand={{ toy.brand | urlencode }}" class="meta-tag brand-tag">{{ toy.brand }}</a>
+          {% endif %}
+          {% if toy.series %}
+          <span class="meta-tag series-tag">{{ toy.series }}</span>
+          {% endif %}
+          {% if toy.release_year %}
+          <span class="meta-tag year-tag">{{ toy.release_year }}</span>
+          {% endif %}
+        </p>
+
+        {% if toy.is_on_loan %}
+        <div class="loan-banner-alert" style="background: var(--danger-bg); border: 1px solid var(--danger-line); border-radius: 14px; padding: 12px 16px; margin: 12px 0;">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span style="font-size:16px;">✈</span>
+            <strong style="color:var(--danger); font-size:13px;">Temporarily on loan for an external exhibition</strong>
+          </div>
+          <p style="font-size:12px; color:var(--text); margin:6px 0 0; line-height:1.4;">
+            This exhibit is currently participating in a traveling exhibition outside the museum.
+            {% if isAdmin and toy.loan_destination %}<br>📍 <b>Место выставки:</b> {{ toy.loan_destination }}{% endif %}
+            {% if isAdmin and toy.loan_reason %}<br>📋 <b>Служебная цель:</b> <em>{{ toy.loan_reason }}</em>{% endif %}
+            {% if isAdmin and toy.loan_expected_return_date %}<br>⏳ <b>Срок возврата:</b> <b>{{ toy.loan_expected_return_date }}</b>{% endif %}
+          </p>
+        </div>
+        {% else %}
+        <div style="margin: 10px 0 8px;">
+          <span class="chip" style="background: var(--mint-bg); border: 1px solid var(--mint); color: var(--mint); font-size: 11px;">
+            ✓ On view in the permanent collection
+          </span>
+        </div>
+        {% endif %}
+
+        <div class="status-chips">
+          {% if isAdmin %}
+          {% if toy.has_duplicates %}
+          <div class="chip chip-duplicates" style="background: var(--lilac-bg); border: 1px solid var(--lilac-line); color: var(--text);">
+            <span class="chip-dot" style="background: var(--lilac);"></span>
+            <b>Есть дубликаты:</b> Да ({{ toy.duplicates_count }} экз. в фонде)
+          </div>
+          {% else %}
+          <div class="chip chip-duplicates" style="background: var(--surface); border: 1px solid var(--line); color: var(--muted);">
+            <b>Экземпляров в фонде:</b> 1 (Единственный экземпляр)
+          </div>
+          {% endif %}
+
+          <div class="chip chip-packaging-summary" style="background: var(--surface); border: 1px solid var(--line);">
+            <b>Оригинальная упаковка:</b>
+            {% if toy.has_box == true or toy.packaging_status == 'yes' %}
+            <span style="color:var(--mint); font-weight:600;">✓ Да (Сохранена)</span>
+            {% elif toy.has_box == false or toy.packaging_status == 'no' %}
+            <span style="color:var(--danger); font-weight:600;">✕ Нет</span>
+            {% else %}
+            <span style="color:var(--muted); font-weight:600;">? Не установлено</span>
+            {% endif %}
+          </div>
+          {% endif %}
+
+          {% if toy.rarity %}
+          <div class="chip chip-rarity">
+            <span class="chip-dot"></span>
+            <b>Rarity:</b> {{ toy.rarity }}
+          </div>
+          {% endif %}
+          {% if toy.condition %}
+          <div class="chip chip-condition">
+            <b>Condition:</b> {{ toy.condition }}
+          </div>
+          {% endif %}
+          {% if toy.height %}
+          <div class="chip chip-height">
+            <b>Size:</b> {{ toy.height }}
+          </div>
+          {% endif %}
+          {% if toy.model_3d_url %}
+          <div class="chip chip-3d" style="background:var(--mint-bg); border:1px solid var(--mint-line); color:var(--mint); font-weight:600;">
+            <span>◈</span> 3D model (GLB) available
+          </div>
+          {% endif %}
+        </div>
+      </section>
+
+      <!-- Раздел 2: Кураторское описание / Провенанс + АУДИОГИД -->
+      <section class="dossier-section dossier-provenance">
+        <div class="section-title-wrap">
+          <span class="section-glyph">✦</span>
+          <h3>Curatorial Note &amp; Provenance</h3>
+        </div>
+
+        <!-- Интерактивный кураторский аудиогид -->
+        <div class="audio-guide-player">
+          <div class="player-left">
+            <button type="button" class="audio-play-btn" id="audioToggleBtn" onclick="toggleAudioGuide()">
+              <span id="audioPlayIcon">▶</span>
+            </button>
+            <div class="audio-meta">
+              <strong>Curator Audio Guide</strong>
+              <small id="audioStatusText">Tap to listen to the exhibit’s story</small>
+            </div>
+          </div>
+          <div class="audio-equalizer" id="audioEqualizer" aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span>
+          </div>
+          <div class="audio-controls-right">
+            <button type="button" class="speed-toggle-btn" id="speedBtn" onclick="toggleAudioSpeed()">1.0x</button>
+          </div>
+        </div>
+
+        <div class="provenance-body">
+          {% if toy.description %}
+          <p class="provenance-text" id="curatorText">{{ toy.description }}</p>
+          {% else %}
+          <p class="provenance-text muted-text" id="curatorText">
+            The curatorial essay for this piece is currently being prepared by our research team.
+            This exhibit has been attributed and entered into the permanent ART TOYS MUSEUM archive.
+          </p>
+          {% endif %}
+        </div>
+      </section>
+
+      <!-- Раздел 3: Физические и технические спецификации -->
+      <section class="dossier-section dossier-specs">
+        <div class="section-title-wrap">
+          <span class="section-glyph">◈</span>
+          <h3>Specifications</h3>
+        </div>
+
+        <div class="specs-grid">
+          <div class="spec-card">
+            <span class="spec-label">Artist / Designer</span>
+            <strong class="spec-value">{{ toy.author or '—' }}</strong>
+          </div>
+
+          <div class="spec-card">
+            <span class="spec-label">Brand / Manufacturer</span>
+            <strong class="spec-value">{{ toy.brand or '—' }}</strong>
+          </div>
+
+          <div class="spec-card">
+            <span class="spec-label">Material</span>
+            <strong class="spec-value">{{ toy.material or 'Designer vinyl / composite' }}</strong>
+          </div>
+
+          <div class="spec-card">
+            <span class="spec-label">Country of Origin</span>
+            <strong class="spec-value">{{ toy.production_country or '—' }}</strong>
+          </div>
+
+          <div class="spec-card">
+            <span class="spec-label">Height / Scale</span>
+            <strong class="spec-value">{{ toy.height or '—' }}</strong>
+          </div>
+
+          <div class="spec-card">
+            <span class="spec-label">Release Year</span>
+            <strong class="spec-value">{{ toy.release_year or '—' }}</strong>
+          </div>
+        </div>
+      </section>
+
+      <!-- Раздел 4: Размещение в экспозиции музея -->
+      <section class="dossier-section dossier-location">
+        <div class="section-title-wrap location-title-row">
+          <div class="title-with-glyph">
+            <span class="section-glyph">⌖</span>
+            <h3>Exhibition Location</h3>
+          </div>
+          {% if toy.room_id %}
+          <a href="/map/{{ toy.room_id }}" class="radar-toggle-btn" style="text-decoration:none;">
+            <span>🗺</span> View hall on map ↗
+          </a>
+          {% else %}
+          <a href="/map" class="radar-toggle-btn" style="text-decoration:none;">
+            <span>🗺</span> Gallery map ↗
+          </a>
+          {% endif %}
+        </div>
+
+        <div class="location-box">
+          <div class="location-chain">
+            <div class="chain-step">
+              <span class="step-lbl">Country &amp; City</span>
+              <strong class="step-val">{{ toy.country or 'Thailand' }}, {{ toy.city or 'Phuket' }}</strong>
+            </div>
+            <div class="chain-arrow">›</div>
+            <div class="chain-step">
+              <span class="step-lbl">Institution</span>
+              <strong class="step-val">{{ toy.museum or 'ART TOYS MUSEUM' }}</strong>
+            </div>
+            <div class="chain-arrow">›</div>
+            <div class="chain-step highlight-step">
+              <span class="step-lbl">Gallery Hall</span>
+              <strong class="step-val">{% if isAdmin %}{{ toy.hall or 'Main Pavilion' }}{% else %}{{ (toy.hall or 'Main Pavilion') | visitor_hall(loop.index0) }}{% endif %}</strong>
+            </div>
+          </div>
+
+          {% if isAdmin %}
+          <!-- СЛУЖЕБНАЯ ТОПОГРАФИЯ (ВИДИТ ТОЛЬКО ХРАНИТЕЛЬ) -->
+          <div style="margin-top: 14px; padding: 14px; border-radius: 14px; background: var(--gold-bg); border: 1.5px dashed var(--gold-line);">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
+              <span style="font-size:10.5px; font-weight:700; color:var(--gold); letter-spacing:0.8px; text-transform:uppercase;">
+                🔐 СЛУЖЕБНАЯ ТОПОГРАФИЯ ХРАНЕНИЯ (ТОЛЬКО ХРАНИТЕЛЬ)
+              </span>
+              <button type="button" class="radar-toggle-btn" onclick="toggleFloorplanModal()" style="font-size:10.5px; padding:4px 10px;">
+                <span>🗺</span> Схема витрин фонда
+              </button>
+            </div>
+
+            <div class="location-details-grid">
+              <div class="loc-detail">
+                <span class="loc-lbl">Стеллаж</span>
+                <span class="loc-val">{{ toy.rack or '—' }}</span>
+              </div>
+              <div class="loc-detail">
+                <span class="loc-lbl">Витрина</span>
+                <span class="loc-val">{{ toy.display_case or '—' }}</span>
+              </div>
+              <div class="loc-detail">
+                <span class="loc-lbl">Полка</span>
+                <span class="loc-val">{{ toy.shelf or '—' }}</span>
+              </div>
+              <div class="loc-detail focus-detail">
+                <span class="loc-lbl">Ячейка / Место</span>
+                <span class="loc-val">{{ toy.slot or '—' }}</span>
+              </div>
+            </div>
+
+            <!-- Интерактивная миникарта расположения витрины -->
+            <div class="mini-floorplan-banner" id="floorplanBanner" style="margin-top:10px;">
+              <div class="floorplan-radar-visual">
+                <div class="radar-grid">
+                  <span class="radar-cell"></span>
+                  <span class="radar-cell"></span>
+                  <span class="radar-cell focus-cell">
+                    <i class="beacon-pulse"></i>
+                    <small>{{ toy.slot or 'Slot' }}</small>
+                  </span>
+                  <span class="radar-cell"></span>
+                  <span class="radar-cell"></span>
+                  <span class="radar-cell"></span>
+                </div>
+              </div>
+              <div class="floorplan-text">
+                <strong style="color:var(--gold);">Внутренний навигатор витрины:</strong>
+                <p style="margin:2px 0 0; font-size:11.5px; color:var(--text);">{{ toy.hall or 'Зал' }} → {{ toy.rack or 'Стеллаж' }} → {{ toy.shelf or 'Полка' }} (ячейка {{ toy.slot or '1' }}).</p>
+              </div>
+            </div>
+          </div>
+          {% endif %}
+        </div>
+      </section>
+
+      <!-- Раздел 4b: Учёт оригинальной упаковки (только для хранителя) -->
+      {% if isAdmin %}
+      <section class="dossier-section dossier-packaging">
+        <div class="section-title-wrap">
+          <span class="section-glyph">📦</span>
+          <h3>Учёт оригинальной упаковки</h3>
+        </div>
+
+        <div class="specs-grid">
+          <div class="spec-card">
+            <span class="spec-label">Регистрационный номер</span>
+            <strong class="spec-value">{{ toy.inventory_number }} <small style="font-size:11px; opacity:0.8; font-weight:normal;">(единый номер с экспонатом)</small></strong>
+          </div>
+
+          <div class="spec-card">
+            <span class="spec-label">Наличие оригинальной упаковки</span>
+            <strong class="spec-value">
+              {% if toy.has_box == true or toy.packaging_status == 'yes' %}
+              <span style="color:var(--mint);">✓ Да (Сохранена)</span>
+              {% elif toy.has_box == false or toy.packaging_status == 'no' %}
+              <span style="color:var(--danger);">✕ Нет (Отсутствует в фонде)</span>
+              {% else %}
+              <span style="color:var(--muted);">? Не установлено</span>
+              {% endif %}
+            </strong>
+          </div>
+
+          {% if toy.has_box == true or toy.packaging_status == 'yes' %}
+          <div class="spec-card">
+            <span class="spec-label">Состояние упаковки</span>
+            <strong class="spec-value">{{ packaging.box_condition or toy.box_condition or 'Не зафиксировано' }}</strong>
+          </div>
+
+          <div class="spec-card">
+            <span class="spec-label">Физическое место хранения упаковки</span>
+            <strong class="spec-value" style="color:var(--gold);">
+              {{ packaging.storage_detail or toy.box_storage_detail or 'Архив коробок и упаковок' }}
+            </strong>
+            <small style="display:block; margin-top:4px; font-size:11px; color:var(--muted);">
+              {% if packaging.storage_detail or toy.box_storage_detail %}
+              Хранится отдельно от физического экземпляра игрушки
+              {% else %}
+              Хранится в музейном фонде
+              {% endif %}
+            </small>
+          </div>
+
+          {% if packaging.notes or toy.box_notes %}
+          <div class="spec-card" style="grid-column: 1 / -1;">
+            <span class="spec-label">Описание, маркировки и пломбы упаковки</span>
+            <p style="margin:4px 0 0; font-size:13px; line-height:1.4; color:var(--text);">
+              {{ packaging.notes or toy.box_notes }}
+            </p>
+          </div>
+          {% endif %}
+
+          {% if (packaging.photos and packaging.photos.length) or (toy.box_photos and toy.box_photos.length) %}
+          <div class="spec-card" style="grid-column: 1 / -1;">
+            <span class="spec-label">Фотоархив упаковки</span>
+            <div style="display:flex; gap:10px; margin-top:8px; flex-wrap:wrap;">
+              {% set packPhotos = packaging.photos if (packaging.photos and packaging.photos.length) else toy.box_photos %}
+              {% for p in packPhotos %}
+              <a href="/photos/{{ p }}" target="_blank" style="display:inline-block; border-radius:8px; overflow:hidden; border:1px solid var(--line);">
+                <img src="/photos/{{ p }}" alt="Упаковка {{ toy.inventory_number }}" style="width:70px; height:70px; object-fit:cover; display:block;">
+              </a>
+              {% endfor %}
+            </div>
+          </div>
+          {% endif %}
+
+          {% elif toy.has_box == false or toy.packaging_status == 'no' %}
+          <div class="spec-card" style="grid-column: 1 / -1; background:var(--danger-bg); border:1px solid var(--danger-line);">
+            <span class="spec-label" style="color:var(--danger);">Статус оригинальной упаковки</span>
+            <p style="margin:4px 0 0; font-size:13px; color:var(--text);">
+              Оригинальная фабричная коробка и блистер для данного экземпляра отсутствуют (утеряны или не передавались в музейный фонд). Экспонат хранится в специализированном бескислотном ложементе.
+            </p>
+          </div>
+
+          {% else %}
+          <div class="spec-card" style="grid-column: 1 / -1; background:var(--surface); border:1px solid var(--line);">
+            <span class="spec-label">Статус оригинальной упаковки</span>
+            <p style="margin:4px 0 0; font-size:13px; color:var(--muted);">
+              Сведения о наличии и сохранности оригинальной упаковки для данного экземпляра на данный момент <b>не установлены</b>. Требуется архивная ревизия спецхрана.
+            </p>
+          </div>
+          {% endif %}
+        </div>
+      </section>
+      {% endif %}
+
+      <!-- Раздел 4c: Музейный QR-код и этикетка витрины -->
+      {% if isAdmin %}
+      <section class="dossier-section dossier-qrcode-block" style="background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px; margin: 18px 0;">
+        <div class="section-title-wrap" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <span class="section-glyph" style="color: var(--gold);">☵</span>
+            <h3 style="margin: 0; color: var(--text);">Музейный QR-код экспоната</h3>
+          </div>
+          <span style="background: var(--gold-bg); border: 1px solid var(--gold); color: var(--gold); font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 99px;">
+            Быстрое сканирование
+          </span>
+        </div>
+
+        <div style="display: flex; gap: 18px; align-items: center; flex-wrap: wrap;">
+          <!-- QR-код превью с кликом для увеличения -->
+          <div style="background: #ffffff; padding: 8px; border-radius: 10px; border: 1.5px solid var(--text); width: 130px; height: 130px; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0;" onclick="openQRCodeModal()" title="Нажмите, чтобы увеличить QR-код">
+            <img src="{{ qrcodeDataUrl }}" alt="QR Code {{ toy.inventory_number }}" style="width: 100%; height: 100%; object-fit: contain; display: block; image-rendering: pixelated;">
+          </div>
+
+          <div style="flex: 1; min-width: min(100%, 200px);">
+            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
+              <span style="font-family: monospace; font-size: 14px; font-weight: 800; color: var(--gold); background: #fff; padding: 2px 8px; border-radius: 6px; border: 1px solid rgba(247,224,181,0.2);">{{ toy.inventory_number }}</span>
+              <span style="font-size: 11px; color: var(--muted);">Прямой доступ к паспорту</span>
+            </div>
+            <p style="font-size: 12px; color: var(--muted); line-height: 1.4; margin-bottom: 12px;">
+              Уникальный машиночитаемый QR-код экспоната. Наведите камеру любого телефона или используйте сканер музея для мгновенного перехода в паспорт.
+            </p>
+
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <button type="button" class="action-btn" onclick="openQRCodeModal()" style="font-size: 11.5px; padding: 6px 14px;">
+                <span>🔍</span> Увеличить
+              </button>
+              
+              <a href="/toy/{{ toy.id }}/label" target="_blank" class="action-btn" style="background: var(--text); border-color: var(--text); color: #fff; font-size: 11.5px; padding: 6px 14px; text-decoration: none;">
+                <span>🏷</span> Печать музейной этикетки
+              </a>
+              
+              <a href="{{ qrcodeDataUrl }}" download="{{ toy.inventory_number }}_qrcode.png" class="action-btn" style="font-size: 11.5px; padding: 6px 14px; text-decoration: none;">
+                <span>💾</span> Скачать PNG
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+      {% endif %}
+
+      <!-- Раздел 4d: Физические экземпляры модели в музейном фонде (Учёт дубликатов - только для хранителя) -->
+      {% if isAdmin %}
+      <section class="dossier-section dossier-duplicates">
+        <div class="section-title-wrap" style="display:flex; justify-content:space-between; align-items:center;">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span class="section-glyph">✦</span>
+            <h3>Экземпляры данной модели в фонде музея</h3>
+          </div>
+          {% if toy.has_duplicates %}
+          <span class="badge" style="background:var(--lilac-bg); border:1px solid var(--lilac-line); color:var(--lilac); font-weight:600; font-size:11px; padding:3px 10px; border-radius:12px;">
+            Есть дубликаты · {{ toy.duplicates_count }} экземпляра
+          </span>
+          {% else %}
+          <span class="badge" style="background:var(--surface); border:1px solid var(--line); color:var(--muted); font-size:11px; padding:3px 10px; border-radius:12px;">
+            Единственный экземпляр
+          </span>
+          {% endif %}
+        </div>
+
+        <!-- Текущий экземпляр -->
+        <div style="padding:14px; background:var(--mint-bg); border:1.5px solid var(--mint); border-radius:14px; margin-bottom:14px;">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:8px;">
+            <div>
+              <span style="font-size:10px; letter-spacing:0.05em; text-transform:uppercase; color:var(--mint); font-weight:700;">
+                ● ТЕКУЩИЙ ОСМАТРИВАЕМЫЙ ЭКЗЕМПЛЯР
+              </span>
+              <h4 style="margin:2px 0; font-size:15px; color:var(--text);">Экземпляр {{ toy.inventory_number }}</h4>
+            </div>
+            <span class="chip" style="font-size:11px; background:#fff; color:var(--mint); border:1px solid var(--mint);">
+              {{ toy.condition }}
+            </span>
+          </div>
+          <div style="font-size:12px; color:var(--text); line-height:1.5;">
+            <div>📍 <b>Место хранения:</b> {{ toy.location }}</div>
+            <div>📦 <b>Упаковка:</b> 
+              {% if toy.has_box == true or toy.packaging_status == 'yes' %}
+              Сохранена ({{ packaging.storage_detail or toy.box_storage_detail or 'Хранится отдельно' }})
+              {% elif toy.has_box == false or toy.packaging_status == 'no' %}
+              Нет
+              {% else %}
+              Не установлено
+              {% endif %}
+            </div>
+          </div>
+        </div>
+
+        {% if toy.other_instances and toy.other_instances.length %}
+        <div style="margin-top:12px;">
+          <div style="font-size:12px; color:var(--muted); margin-bottom:8px; text-transform:uppercase; letter-spacing:0.05em; font-weight:600;">
+            Другие физические копии этой модели (характеристики и история не смешиваются):
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:10px;">
+            {% for other in toy.other_instances %}
+            <div style="display:flex; align-items:center; flex-wrap:wrap; gap:14px; padding:12px 14px; background:var(--surface); border:1px solid var(--line); border-radius:14px; transition:all 0.2s ease;">
+              <div style="width:60px; height:60px; border-radius:10px; overflow:hidden; background:var(--surface); flex-shrink:0; border:1px solid var(--line);">
+                {% if other.image_path %}
+                <img src="/photos/{{ other.image_path }}" alt="{{ other.inventory_number }}" style="width:100%; height:100%; object-fit:cover;">
+                {% else %}
+                <div style="width:100%; height:100%; display:flex; align-items:center; justify-content:center; color:var(--gold);">◈</div>
+                {% endif %}
+              </div>
+              <div style="flex:1; min-width:0;">
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <strong style="color:var(--gold); font-size:14px;">{{ other.inventory_number }}</strong>
+                  <span style="font-size:11px; padding:2px 8px; border-radius:6px; background:var(--surface2); color:var(--muted);">
+                    {{ other.condition }}
+                  </span>
+                </div>
+                <div style="font-size:12px; color:var(--muted); margin-top:4px;">
+                  📍 {{ other.location }}
+                </div>
+                <div style="font-size:11px; color:var(--muted); margin-top:2px;">
+                  📦 Упаковка: 
+                  {% if other.has_box == true %}
+                  <span style="color:var(--mint);">Сохранена ({{ other.box_storage_detail or 'Хранится отдельно' }})</span>
+                  {% elif other.has_box == false %}
+                  <span style="color:var(--danger);">Нет</span>
+                  {% else %}
+                  <span style="color:var(--muted);">Не установлено</span>
+                  {% endif %}
+                </div>
+              </div>
+              <div>
+                <a href="/toy/{{ other.id }}" class="action-btn" style="text-decoration:none; padding:8px 14px; font-size:12px; white-space:nowrap; background:var(--surface); border:1px solid var(--gold); color:var(--text); border-radius:10px;">
+                  Паспорт экземпляра →
+                </a>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+        {% else %}
+        <p style="font-size:12px; color:var(--muted); margin:4px 0 0;">
+          Других физических дубликатов данной модели в фонде на данный момент нет. Экспонат зарегистрирован в единственном числе.
+        </p>
+        {% endif %}
+      </section>
+      {% endif %}
+
+      <!-- Раздел 4c: История перемещений и временного вывоза (только для хранителя) -->
+      {% if isAdmin and movementHistory and movementHistory.length %}
+      <section class="dossier-section dossier-history">
+        <div class="section-title-wrap">
+          <span class="section-glyph">📜</span>
+          <h3>Хроника перемещений экспоната</h3>
+        </div>
+
+        <div class="movement-timeline-list" style="display:flex; flex-direction:column; gap:10px;">
+          {% for m in movementHistory %}
+          <div class="timeline-entry" style="padding:12px 16px; border-radius:12px; background:var(--surface); border:1px solid var(--line); font-size:12px;">
+            <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+              <strong style="color:var(--gold);">{{ m.reason }}</strong>
+              <small style="color:var(--muted);">{{ m.timestamp | truncate(10, true, "") }}</small>
+            </div>
+            <p style="margin:2px 0; color:var(--text);">{{ m.from_location }} → <b>{{ m.to_location }}</b></p>
+            {% if m.comment %}<small style="color:var(--muted); display:block; margin-top:2px;">{{ m.comment }} · Ответственный: {{ m.curator }}</small>{% endif %}
+          </div>
+          {% endfor %}
+        </div>
+      </section>
+      {% endif %}
+
+      <!-- Раздел 5: Рыночная оценка и инвентарный реестр (только для хранителя) -->
+      {% if isAdmin %}
+      <section class="dossier-section dossier-valuation">
+        <div class="section-title-wrap">
+          <span class="section-glyph">✦</span>
+          <h3>Оценочная стоимость и архивный аудит</h3>
+        </div>
+
+        <div class="valuation-strip">
+          <div class="val-card">
+            <small>РЫНОЧНАЯ ОЦЕНКА</small>
+            <div class="val-number">
+              {% if toy.market_price %}
+              <strong>{{ toy.market_price }}</strong> <span class="val-curr">{{ toy.currency or 'USD' }}</span>
+              {% else %}
+              <span class="val-na">Оценка по запросу</span>
+              {% endif %}
+            </div>
+          </div>
+
+          {% if toy.purchase_price %}
+          <div class="val-card">
+            <small>ЦЕНА ПРИОБРЕТЕНИЯ</small>
+            <div class="val-number">
+              <strong>{{ toy.purchase_price }}</strong> <span class="val-curr">{{ toy.currency or 'USD' }}</span>
+            </div>
+          </div>
+          {% endif %}
+
+          <div class="val-card audit-card">
+            <small>СТАТУС ИНВЕНТАРИЗАЦИИ</small>
+            <div class="audit-status">
+              <span class="audit-ok">✓ В реестре</span>
+              <span class="audit-date">{{ toy.updated_at.slice(0, 10) if toy.updated_at else '2026-10-10' }}</span>
+            </div>
+          </div>
+        </div>
+      </section>
+      {% endif %}
+
+    </div>
+  </article>
+
+  <!-- Блок: Связанные экспонаты (Рекомендации коллекции) -->
+  {% if similar and similar|length > 0 %}
+  <section class="similar-exhibits-section">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">COLLECTION CONTEXT</p>
+        <h2>Similar Exhibits from This Series or Brand</h2>
+      </div>
+      <a href="/collection?brand={{ toy.brand | urlencode }}" class="view-all-link">All {{ toy.brand }} ↗</a>
+    </div>
+
+    <div class="grid">
+      {% for item in similar %}
+      <a class="toy" href="/toy/{{ item.id }}">
+        <div class="thumb">
+          {% if item.image_path %}
+          <img src="/photos/{{ item.image_path }}" alt="{{ item.name }}" loading="lazy">
+          {% else %}
+          <span>✦</span>
+          {% endif %}
+        </div>
+        <div class="toyinfo">
+          {% if isAdmin and item.inventory_number %}<small>{{ item.inventory_number }}</small>{% endif %}
+          <h3>{{ item.name or 'Untitled' }}</h3>
+          <p>{{ item.brand or 'Designer Toy' }} · {{ item.height or 'Size not specified' }}</p>
+          <div style="margin-top:6px; display:flex; justify-content:space-between; align-items:center;">
+            <button
+              type="button"
+              class="catalog-generate-qr-btn"
+              onclick="openCatalogQRModal(event, '{{ item.id }}', '{{ (item.inventory_number if isAdmin else "ART TOYS MUSEUM")|escape }}', '{{ (item.name or '')|escape }}', '{{ (item.brand or '')|escape }}')"
+              title="Generate QR Code"
+            >
+              <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="7" height="7"></rect>
+                <rect x="14" y="3" width="7" height="7"></rect>
+                <rect x="14" y="14" width="7" height="7"></rect>
+                <rect x="3" y="14" width="7" height="7"></rect>
+                <path d="M7 7h.01M17 7h.01M7 17h.01M17 17h.01"></path>
+              </svg>
+              <span>Generate QR Code</span>
+            </button>
+            <span style="font-size:11px; color:var(--text); font-weight:600;">Details →</span>
+          </div>
+        </div>
+      </a>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+</div>
+
+<!-- Модальное окно схемы зала и витрины -->
+<div class="modal" id="floorplanModal" hidden onclick="if(event.target===this) toggleFloorplanModal()">
+  <div class="modalbox floorplan-modalbox">
+    <button type="button" class="close-modal" onclick="toggleFloorplanModal()" style="color:var(--muted); font-size:24px; cursor:pointer; padding:4px 8px;">✕</button>
+    
+    <div class="eyebrow" style="color:var(--gold); font-size:10px; letter-spacing:1.4px; font-weight:700;">ТОПОГРАФИЯ РАЗМЕЩЕНИЯ В ФОНДЕ</div>
+    <h2 style="font-size:20px; margin:4px 0 2px; color:var(--text);">Навигация к витрине: <span style="color:var(--gold);">{% if isAdmin and toy.inventory_number %}{{ toy.inventory_number }}{% else %}{{ toy.name }}{% endif %}</span></h2>
+    <p class="muted" style="margin:0; font-size:11.5px; color:var(--muted);">
+      Текущая локация: <b style="color:var(--text);">{{ toy.country or 'Thailand' }}, {{ toy.city or 'Phuket' }}</b> · <span style="color:var(--mint);">{{ toy.hall or 'Modam Office' }}</span>
+    </p>
+
+    <!-- Переключатель городов: все комнаты одного города помещаются на одном экране без бегунков -->
+    <div class="city-selector-tabs">
+      <button type="button" class="city-tab-btn {% if toyCityKey == 'phuket' %}active{% endif %}" onclick="selectFloorplanCity('phuket')">
+        <span>🏝️ Пхукет</span>
+        <small style="opacity: 0.8;">(10 залов)</small>
+      </button>
+      <button type="button" class="city-tab-btn {% if toyCityKey == 'moscow' %}active{% endif %}" onclick="selectFloorplanCity('moscow')">
+        <span>🏛️ Москва</span>
+        <small style="opacity: 0.8;">(2 зала)</small>
+      </button>
+      <button type="button" class="city-tab-btn {% if toyCityKey == 'spb' %}active{% endif %}" onclick="selectFloorplanCity('spb')">
+        <span>🏛️ Санкт-Петербург</span>
+        <small style="opacity: 0.8;">(2 зала)</small>
+      </button>
+    </div>
+
+    <!-- Контейнер комнат без бегунков: строго помещается на экране телефона и компьютера -->
+    <div class="blueprint-container">
+      <!-- Сетка залов Пхукета (9 комнат: 3x3) -->
+      <div class="rooms-city-grid" id="cityGrid_phuket" {% if toyCityKey != 'phuket' %}style="display:none;"{% endif %}>
+        {% for r in rooms %}
+        {% if r.city_key == 'phuket' %}
+        {% set isActive = (toy.room_id and toy.room_id == r.id) or (toy.hall and toy.hall == r.name) %}
+        <div class="hall-zone {% if isActive %}active-zone{% endif %}">
+          <div style="display:flex; justify-content:space-between; align-items:baseline; gap:4px;">
+            <strong style="color:{% if isActive %}var(--text){% else %}var(--text){% endif %}; font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ r.name }}</strong>
+            <span style="font-size:8.5px; color:{% if isActive %}var(--gold){% else %}var(--muted){% endif %}; flex-shrink:0;">
+              {% if isActive %}<b style="color:var(--mint); letter-spacing:0.4px;">✓ ЭКСПОНАТ</b>{% else %}Пхукет{% endif %}
+            </span>
+          </div>
+
+          {% if isActive %}
+          <!-- Маленький шарик в центре кнопки -->
+          <div class="center-beacon-wrap">
+            <span class="beacon-dot-ball" aria-hidden="true"></span>
+            <span class="beacon-center-text">Экспонат здесь</span>
+          </div>
+          <div style="font-size:9.5px; color:var(--mint); font-weight:600; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+            {{ toy.display_case or 'Витрина 01' }} · {{ toy.rack or 'Стеллаж A1' }} · {{ toy.slot or 'Ячейка 1' }}
+          </div>
+          {% else %}
+          <div style="font-size:8.5px; color:var(--muted); line-height:1.25; overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;">
+            {{ r.description or 'Экспозиционный зал коллекции' }}
+          </div>
+          {% endif %}
+        </div>
+        {% endif %}
+        {% endfor %}
+      </div>
+
+      <!-- Сетка залов Москвы (2 комнаты) -->
+      <div class="rooms-city-grid grid-cols-2" id="cityGrid_moscow" {% if toyCityKey != 'moscow' %}style="display:none;"{% endif %}>
+        {% for r in rooms %}
+        {% if r.city_key == 'moscow' %}
+        {% set isActive = (toy.room_id and toy.room_id == r.id) or (toy.hall and toy.hall == r.name) %}
+        <div class="hall-zone {% if isActive %}active-zone{% endif %}" style="min-height:72px;">
+          <div style="display:flex; justify-content:space-between; align-items:baseline; gap:4px;">
+            <strong style="color:{% if isActive %}var(--text){% else %}var(--text){% endif %}; font-size:12px;">{{ r.name }}</strong>
+            <span style="font-size:9px; color:{% if isActive %}var(--gold){% else %}var(--muted){% endif %};">
+              {% if isActive %}<b style="color:var(--mint);">✓ ЭКСПОНАТ</b>{% else %}Москва{% endif %}
+            </span>
+          </div>
+
+          {% if isActive %}
+          <div class="center-beacon-wrap">
+            <span class="beacon-dot-ball" aria-hidden="true"></span>
+            <span class="beacon-center-text">Экспонат здесь</span>
+          </div>
+          <div style="font-size:10px; color:var(--mint); font-weight:600; text-align:center;">
+            {{ toy.display_case or 'Витрина M1' }} · {{ toy.rack or 'Стеллаж' }} · {{ toy.slot or 'Ячейка' }}
+          </div>
+          {% else %}
+          <div style="font-size:9.5px; color:var(--muted); line-height:1.3;">
+            {{ r.description or 'Московский филиал музея' }}
+          </div>
+          {% endif %}
+        </div>
+        {% endif %}
+        {% endfor %}
+      </div>
+
+      <!-- Сетка залов Санкт-Петербурга (2 комнаты) -->
+      <div class="rooms-city-grid grid-cols-2" id="cityGrid_spb" {% if toyCityKey != 'spb' %}style="display:none;"{% endif %}>
+        {% for r in rooms %}
+        {% if r.city_key == 'spb' %}
+        {% set isActive = (toy.room_id and toy.room_id == r.id) or (toy.hall and toy.hall == r.name) %}
+        <div class="hall-zone {% if isActive %}active-zone{% endif %}" style="min-height:72px;">
+          <div style="display:flex; justify-content:space-between; align-items:baseline; gap:4px;">
+            <strong style="color:{% if isActive %}var(--text){% else %}var(--text){% endif %}; font-size:12px;">{{ r.name }}</strong>
+            <span style="font-size:9px; color:{% if isActive %}var(--gold){% else %}var(--muted){% endif %};">
+              {% if isActive %}<b style="color:var(--mint);">✓ ЭКСПОНАТ</b>{% else %}Санкт-Петербург{% endif %}
+            </span>
+          </div>
+
+          {% if isActive %}
+          <div class="center-beacon-wrap">
+            <span class="beacon-dot-ball" aria-hidden="true"></span>
+            <span class="beacon-center-text">Экспонат здесь</span>
+          </div>
+          <div style="font-size:10px; color:var(--mint); font-weight:600; text-align:center;">
+            {{ toy.display_case or 'Витрина' }} · {{ toy.rack or 'Стеллаж' }} · {{ toy.slot or 'Ячейка' }}
+          </div>
+          {% else %}
+          <div style="font-size:9.5px; color:var(--muted); line-height:1.3;">
+            {{ r.description or 'Петербургский филиал музея' }}
+          </div>
+          {% endif %}
+        </div>
+        {% endif %}
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Чёткий, высококонтрастный и хорошо читаемый адрес витрины -->
+    <div class="blueprint-summary-card">
+      <div style="min-width:0; flex:1;">
+        <span class="address-label">ТОЧНЫЙ АДРЕС ВИТРИНЫ:</span>
+        <div class="address-val">
+          <span style="color:var(--text);">{{ toy.country or 'Thailand' }}, {{ toy.city or 'Phuket' }}</span> · 
+          <span style="color:var(--gold); font-weight:700;">{{ toy.hall or 'Modam Office' }}</span> · 
+          <span style="color:var(--mint); font-weight:700;">{{ toy.rack or 'Стеллаж A1' }}</span> · 
+          <span style="color:var(--gold); font-weight:700;">{{ toy.display_case or 'Витрина 01' }}</span> · 
+          <span style="color:var(--mint); font-weight:700;">{{ toy.shelf or 'Полка 1' }}</span> · 
+          <span style="color:var(--lilac); font-weight:700;">{{ toy.slot or 'Ячейка 1' }}</span>
+        </div>
+      </div>
+      <button type="button" class="primary" style="white-space:nowrap; padding:9px 16px; font-size:12px; cursor:pointer;" onclick="toggleFloorplanModal()">Понятно, вернуться к экспонату</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ==========================================================================
+// 1. ПЕРЕКЛЮЧЕНИЕ МЕЖДУ 2D И THREE.JS 3D РЕЖИМАМИ
+// ==========================================================================
+let activeShowcaseMode = 'photo';
+
+function switchShowcaseMode(mode) {
+  activeShowcaseMode = mode;
+  const tabPhoto = document.getElementById('tabPhoto');
+  const tab3D = document.getElementById('tab3D');
+  const photoView = document.getElementById('photoView');
+  const threeView = document.getElementById('threeView');
+  const photoBar = document.getElementById('photoControlsBar');
+  const threeBar = document.getElementById('threeControlsBar');
+
+  if (mode === '3d') {
+    tabPhoto.classList.remove('active');
+    tab3D.classList.add('active');
+    photoView.style.display = 'none';
+    threeView.style.display = 'flex';
+    photoBar.style.display = 'none';
+    threeBar.style.display = 'flex';
+    initThreeStudio();
+  } else {
+    tab3D.classList.remove('active');
+    tabPhoto.classList.add('active');
+    threeView.style.display = 'none';
+    photoView.style.display = 'flex';
+    threeBar.style.display = 'none';
+    photoBar.style.display = 'flex';
+  }
+}
+
+// ==========================================================================
+// 2. THREE.JS 3D WEBGL STUDIO: 360° ВРАЩЕНИЕ, ШВЫ, ФАКТУРЫ И ГРАВИРОВКА
+// ==========================================================================
+let threeScene, threeCamera, threeRenderer, toyGroup;
+let isTurntableActive = true;
+let isDragging = false;
+let prevMousePos = { x: 0, y: 0 };
+let currentTargetZoom = 6.2;
+let threeInitialized = false;
+
+// Материалы
+let materialType = 'chrome';
+let currentToyMaterial;
+
+function initThreeStudio() {
+  if (threeInitialized) return;
+  const container = document.getElementById('threeCanvasContainer');
+  if (!container || typeof THREE === 'undefined') return;
+
+  const width = container.clientWidth || 380;
+  const height = container.clientHeight || 440;
+
+  // Сцена
+  threeScene = new THREE.Scene();
+
+  // Камера
+  threeCamera = new THREE.PerspectiveCamera(40, width / height, 0.1, 100);
+  threeCamera.position.set(0, 0.4, currentTargetZoom);
+
+  // Рендерер
+  threeRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  threeRenderer.setSize(width, height);
+  threeRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  threeRenderer.shadowMap.enabled = true;
+  threeRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+  threeRenderer.toneMappingExposure = 1.1;
+
+  container.replaceChildren(threeRenderer.domElement);
+
+  // Освещение (Музейный 3-точечный свет)
+  const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+  threeScene.add(ambientLight);
+
+  const keyLight = new THREE.DirectionalLight(0xfffaed, 2.2);
+  keyLight.position.set(5, 7, 5);
+  threeScene.add(keyLight);
+
+  const rimLight = new THREE.DirectionalLight(0xa8e5d1, 1.8);
+  rimLight.position.set(-6, 3, -4);
+  threeScene.add(rimLight);
+
+  const fillLight = new THREE.DirectionalLight(0xd9baff, 1.2);
+  fillLight.position.set(0, -3, 4);
+  threeScene.add(fillLight);
+
+  // Создаем procedural texture с линией шва и гравировкой инвентарного номера
+  const detailTexture = createVinylSeamTexture('{{ toy.inventory_number }}');
+
+  // Создаем 3D-модель дизайнерской арт-игрушки
+  toyGroup = new THREE.Group();
+
+  currentToyMaterial = new THREE.MeshPhysicalMaterial({
+    color: 0xd8d4dd,
+    metalness: 0.88,
+    roughness: 0.12,
+    clearcoat: 0.8,
+    clearcoatRoughness: 0.1,
+    bumpMap: detailTexture,
+    bumpScale: 0.05
+  });
+
+  const custom3dUrl = '{{ toy.model_3d_url or "" }}';
+  if (custom3dUrl && typeof THREE.GLTFLoader !== 'undefined') {
+    const modelLoader = new THREE.GLTFLoader();
+    const modelPath = custom3dUrl.startsWith('/') || custom3dUrl.startsWith('http')
+      ? custom3dUrl
+      : ('/photos/' + custom3dUrl);
+    
+    const onModelLoaded = (gltf) => {
+      const customModel = gltf.scene;
+      // Точное центрирование и масштабирование под музейную витрину
+      const box = new THREE.Box3().setFromObject(customModel);
+      const center = new THREE.Vector3();
+      box.getCenter(center);
+      const size = new THREE.Vector3();
+      box.getSize(size);
+
+      customModel.position.sub(center);
+      const maxDim = Math.max(size.x, size.y, size.z) || 1;
+      const targetScale = 2.4 / maxDim;
+      customModel.scale.set(targetScale, targetScale, targetScale);
+      customModel.position.y = 0.1;
+
+      customModel.traverse((child) => {
+        if (child.isMesh) {
+          child.castShadow = true;
+          child.receiveShadow = true;
+        }
+      });
+      toyGroup.add(customModel);
+    };
+
+    const onModelError = (err) => {
+      console.warn('Failed to load custom GLB/GBL model, fallback to procedural model:', err);
+      buildArtToyModel(toyGroup, currentToyMaterial);
+    };
+
+    if (modelPath.toLowerCase().endsWith('.gbl')) {
+      fetch(modelPath)
+        .then(res => {
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.arrayBuffer();
+        })
+        .then(buffer => {
+          const basePath = modelPath.substring(0, modelPath.lastIndexOf('/') + 1);
+          modelLoader.parse(buffer, basePath, onModelLoaded, onModelError);
+        })
+        .catch(onModelError);
+    } else {
+      modelLoader.load(modelPath, onModelLoaded, undefined, onModelError);
+    }
+  } else {
+    buildArtToyModel(toyGroup, currentToyMaterial);
+  }
+  threeScene.add(toyGroup);
+
+  // Вспомогательная круглая музейная подставка
+  const standGeo = new THREE.CylinderGeometry(1.6, 1.7, 0.12, 48);
+  const standMat = new THREE.MeshStandardMaterial({ color: 0xd8d0c2, roughness: 0.4, metalness: 0.6 });
+  const standMesh = new THREE.Mesh(standGeo, standMat);
+  standMesh.position.y = -1.86;
+  threeScene.add(standMesh);
+
+  // События мыши / тача для 360° вращения
+  const dom = threeRenderer.domElement;
+
+  dom.addEventListener('pointerdown', (e) => {
+    isDragging = true;
+    prevMousePos = { x: e.clientX, y: e.clientY };
+    isTurntableActive = false;
+    document.getElementById('turntableBtn')?.classList.remove('active');
+  });
+
+  window.addEventListener('pointermove', (e) => {
+    if (!isDragging || !toyGroup) return;
+    const deltaX = e.clientX - prevMousePos.x;
+    const deltaY = e.clientY - prevMousePos.y;
+
+    toyGroup.rotation.y += deltaX * 0.012;
+    toyGroup.rotation.x = Math.max(-0.4, Math.min(0.4, toyGroup.rotation.x + deltaY * 0.008));
+
+    prevMousePos = { x: e.clientX, y: e.clientY };
+  });
+
+  window.addEventListener('pointerup', () => { isDragging = false; });
+
+  // Зум колесиком мыши
+  dom.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    currentTargetZoom = Math.max(2.4, Math.min(8.5, currentTargetZoom + e.deltaY * 0.006));
+  }, { passive: false });
+
+  threeInitialized = true;
+  animateThree();
+
+  window.addEventListener('resize', () => {
+    if (!container || !threeRenderer || !threeCamera) return;
+    const w = container.clientWidth;
+    const h = container.clientHeight;
+    threeCamera.aspect = w / h;
+    threeCamera.updateProjectionMatrix();
+    threeRenderer.setSize(w, h);
+  });
+}
+
+// Процедурная текстура фактуры винила, швов отливки и лазерной гравировки
+function createVinylSeamTexture(invText) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 1024;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#808080';
+  ctx.fillRect(0, 0, 1024, 1024);
+
+  // Микротекстура винила (шум фактуры)
+  for (let i = 0; i < 4000; i++) {
+    const x = Math.random() * 1024;
+    const y = Math.random() * 1024;
+    const r = Math.random() * 1.5;
+    ctx.fillStyle = Math.random() > 0.5 ? '#8e8e8e' : '#727272';
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Линия шва литья (Mold Seam Line)
+  ctx.strokeStyle = '#404040';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(512, 0);
+  ctx.lineTo(512, 1024);
+  ctx.stroke();
+
+  // Лазерная гравировка инвентарного номера
+  ctx.fillStyle = '#202020';
+  ctx.font = 'bold 36px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('ARCHIVE · ' + invText, 512, 530);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+// Геометрическое построение дизайнерской 3D арт-игрушки
+function buildArtToyModel(group, material) {
+  // Голова
+  const headGeo = new THREE.SphereGeometry(0.85, 36, 36);
+  headGeo.scale(1, 1.05, 0.95);
+  const headMesh = new THREE.Mesh(headGeo, material);
+  headMesh.position.y = 0.9;
+  group.add(headMesh);
+
+  // Ушки Bearbrick / Designer Toy
+  const earGeo = new THREE.SphereGeometry(0.38, 28, 28);
+  earGeo.scale(1, 1, 0.4);
+  const leftEar = new THREE.Mesh(earGeo, material);
+  leftEar.position.set(-0.72, 1.62, 0);
+  group.add(leftEar);
+
+  const rightEar = leftEar.clone();
+  rightEar.position.x = 0.72;
+  group.add(rightEar);
+
+  // Мордочка / Носик
+  const snoutGeo = new THREE.SphereGeometry(0.24, 20, 20);
+  snoutGeo.scale(1.2, 0.8, 0.7);
+  const snout = new THREE.Mesh(snoutGeo, material);
+  snout.position.set(0, 0.75, 0.72);
+  group.add(snout);
+
+  // Тело / Торс с плоской грудной пластиной для гравировки
+  const bodyGeo = new THREE.CylinderGeometry(0.68, 0.76, 1.15, 32);
+  bodyGeo.scale(1.1, 1, 0.85);
+  const bodyMesh = new THREE.Mesh(bodyGeo, material);
+  bodyMesh.position.y = -0.15;
+  group.add(bodyMesh);
+
+  // Ручки
+  const armGeo = new THREE.CylinderGeometry(0.2, 0.22, 0.95, 24);
+  const leftArm = new THREE.Mesh(armGeo, material);
+  leftArm.position.set(-0.95, -0.18, 0);
+  leftArm.rotation.z = 0.22;
+  group.add(leftArm);
+
+  const rightArm = leftArm.clone();
+  rightArm.position.x = 0.95;
+  rightArm.rotation.z = -0.22;
+  group.add(rightArm);
+
+  // Ножки
+  const legGeo = new THREE.CylinderGeometry(0.26, 0.28, 0.95, 24);
+  const leftLeg = new THREE.Mesh(legGeo, material);
+  leftLeg.position.set(-0.38, -1.25, 0);
+  group.add(leftLeg);
+
+  const rightLeg = leftLeg.clone();
+  rightLeg.position.x = 0.38;
+  group.add(rightLeg);
+}
+
+// Анимационный цикл Three.js
+function animateThree() {
+  requestAnimationFrame(animateThree);
+
+  if (toyGroup && isTurntableActive && !isDragging) {
+    toyGroup.rotation.y += 0.009;
+  }
+
+  // Плавная интерполяция зума камеры
+  threeCamera.position.z += (currentTargetZoom - threeCamera.position.z) * 0.08;
+
+  threeRenderer.render(threeScene, threeCamera);
+}
+
+// Переключение материала фактуры
+function set3DMaterial(type) {
+  materialType = type;
+  document.querySelectorAll('.mat-btn').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+
+  if (!currentToyMaterial) return;
+
+  if (type === 'chrome') {
+    currentToyMaterial.color.setHex(0xe4e2eb);
+    currentToyMaterial.metalness = 0.94;
+    currentToyMaterial.roughness = 0.1;
+    currentToyMaterial.clearcoat = 1.0;
+  } else if (type === 'matte') {
+    currentToyMaterial.color.setHex(0xa9ded0); // Пастельный дизайнерский винил
+    currentToyMaterial.metalness = 0.05;
+    currentToyMaterial.roughness = 0.38;
+    currentToyMaterial.clearcoat = 0.25;
+  } else if (type === 'neon') {
+    currentToyMaterial.color.setHex(0xdab8ff); // Кибер-лавандовый неон
+    currentToyMaterial.metalness = 0.45;
+    currentToyMaterial.roughness = 0.18;
+    currentToyMaterial.clearcoat = 0.9;
+  }
+}
+
+// Макро-инспекция деталей (швы / гравировка)
+function focus3DMacro(target) {
+  isTurntableActive = false;
+  document.getElementById('turntableBtn')?.classList.remove('active');
+
+  if (target === 'seam') {
+    // Поворачиваем боком к шву литья и приближаем
+    toyGroup.rotation.y = Math.PI / 2;
+    toyGroup.rotation.x = 0.05;
+    currentTargetZoom = 3.2;
+  } else if (target === 'engraving') {
+    // Центрируем на гравировке груди
+    toyGroup.rotation.y = 0;
+    toyGroup.rotation.x = -0.05;
+    currentTargetZoom = 2.8;
+  }
+}
+
+function reset3DCamera() {
+  currentTargetZoom = 6.2;
+  toyGroup.rotation.set(0, 0, 0);
+}
+
+function toggleTurntable() {
+  isTurntableActive = !isTurntableActive;
+  const btn = document.getElementById('turntableBtn');
+  if (btn) btn.classList.toggle('active', isTurntableActive);
+}
+
+// ==========================================================================
+// 3. ОБЩИЕ СИСТЕМНЫЕ СКРИПТЫ КАРТОЧКИ
+// ==========================================================================
+function copyInventoryNumber(text) {
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.getElementById('copyBtn');
+    const prev = btn.innerHTML;
+    btn.innerHTML = '<span>✓</span> Copied!';
+    setTimeout(() => { btn.innerHTML = prev; }, 2000);
+  });
+}
+
+function setStudioLight(type) {
+  const glow = document.getElementById('frameGlow');
+  document.querySelectorAll('.light-pill').forEach(btn => btn.classList.remove('active'));
+  event.target.classList.add('active');
+
+  if (type === 'cyber') {
+    glow.style.background = 'radial-gradient(circle at 50% 35%, rgba(168, 229, 209, 0.35), rgba(217, 186, 255, 0.25) 45%, transparent 70%)';
+  } else if (type === 'gold') {
+    glow.style.background = 'radial-gradient(circle at 50% 35%, rgba(232, 208, 167, 0.45), rgba(240, 185, 198, 0.2) 45%, transparent 70%)';
+  } else {
+    glow.style.background = 'radial-gradient(circle at 50% 35%, rgba(217, 186, 255, 0.16), rgba(168, 229, 209, 0.1) 45%, transparent 70%)';
+  }
+}
+
+let currentRotation = 0;
+let isZoomed = false;
+
+function rotateArtifact(deg) {
+  currentRotation += deg;
+  updateTransform();
+}
+
+function resetArtifactView() {
+  currentRotation = 0;
+  isZoomed = false;
+  const btn = document.getElementById('zoomBtn');
+  if (btn) btn.classList.remove('active');
+  updateTransform();
+}
+
+function toggleZoom() {
+  isZoomed = !isZoomed;
+  const btn = document.getElementById('zoomBtn');
+  if (btn) btn.classList.toggle('active', isZoomed);
+  updateTransform();
+}
+
+function updateTransform() {
+  const img = document.getElementById('artifactImage');
+  if (!img) return;
+  const scale = isZoomed ? 1.45 : 1;
+  img.style.transform = `scale(${scale}) rotate(${currentRotation}deg)`;
+}
+
+// 4. Кураторский аудиогид
+let isSpeaking = false;
+let speechRate = 1.0;
+let speechUtterance = null;
+
+function toggleAudioGuide() {
+  if (!('speechSynthesis' in window)) {
+    alert('Speech synthesis is not supported in this browser.');
+    return;
+  }
+
+  if (isSpeaking) {
+    window.speechSynthesis.cancel();
+    setAudioPlayingState(false);
+    return;
+  }
+
+  const curatorTextEl = document.getElementById('curatorText');
+  const rawBody = curatorTextEl ? curatorTextEl.textContent : '';
+  const hasCyrillic = /[А-Яа-яЁё]/.test(rawBody);
+  const titleText = document.querySelector('.artifact-title')?.textContent || '';
+  const textToRead = (hasCyrillic ? `Экспонат ${titleText}. ` : `${titleText}. `) + rawBody;
+
+  window.speechSynthesis.cancel();
+  speechUtterance = new SpeechSynthesisUtterance(textToRead);
+  speechUtterance.rate = speechRate;
+  speechUtterance.lang = hasCyrillic ? 'ru-RU' : 'en-US';
+
+  speechUtterance.onend = () => { setAudioPlayingState(false); };
+  speechUtterance.onerror = () => { setAudioPlayingState(false); };
+
+  window.speechSynthesis.speak(speechUtterance);
+  setAudioPlayingState(true);
+}
+
+function setAudioPlayingState(playing) {
+  isSpeaking = playing;
+  const icon = document.getElementById('audioPlayIcon');
+  const eq = document.getElementById('audioEqualizer');
+  const status = document.getElementById('audioStatusText');
+  const btn = document.getElementById('audioToggleBtn');
+
+  if (playing) {
+    if (icon) icon.textContent = '❚❚';
+    if (eq) eq.classList.add('playing');
+    if (status) status.textContent = 'Playing curator audio guide…';
+    if (btn) btn.classList.add('active');
+  } else {
+    if (icon) icon.textContent = '▶';
+    if (eq) eq.classList.remove('playing');
+    if (status) status.textContent = 'Tap to listen to the exhibit’s story';
+    if (btn) btn.classList.remove('active');
+  }
+}
+
+function toggleAudioSpeed() {
+  const speeds = [1.0, 1.25, 1.5];
+  const nextIdx = (speeds.indexOf(speechRate) + 1) % speeds.length;
+  speechRate = speeds[nextIdx];
+  const btn = document.getElementById('speedBtn');
+  if (btn) btn.textContent = speechRate.toFixed(1) + 'x';
+  if (isSpeaking) {
+    toggleAudioGuide();
+    toggleAudioGuide();
+  }
+}
+
+// 5. Модальное окно схемы зала и переключение городов без скролла
+function toggleFloorplanModal() {
+  const modal = document.getElementById('floorplanModal');
+  if (modal) modal.hidden = !modal.hidden;
+}
+
+function selectFloorplanCity(cityKey) {
+  const keys = ['phuket', 'moscow', 'spb'];
+  keys.forEach(k => {
+    const grid = document.getElementById('cityGrid_' + k);
+    if (grid) grid.style.display = (k === cityKey) ? 'grid' : 'none';
+  });
+  document.querySelectorAll('.city-tab-btn').forEach((btn, idx) => {
+    btn.classList.toggle('active', keys[idx] === cityKey);
+  });
+}
+
+// 6. Персональное избранное («Моя коллекция»)
+function getFavorites() {
+  try {
+    return JSON.parse(localStorage.getItem('pm_favorites') || '[]');
+  } catch {
+    return [];
+  }
+}
+
+function updateFavUI(id) {
+  const favs = getFavorites();
+  const isFav = favs.some(f => f.id === id);
+  const icon = document.getElementById('favIcon');
+  const label = document.getElementById('favLabel');
+  const btn = document.getElementById('favBtn');
+
+  if (icon) icon.textContent = isFav ? '★' : '☆';
+  if (label) label.textContent = isFav ? 'Saved' : 'Save';
+  if (btn) btn.classList.toggle('is-favorited', isFav);
+}
+
+function toggleFavorite(id, name, inv, img) {
+  let favs = getFavorites();
+  const idx = favs.findIndex(f => f.id === id);
+
+  if (idx > -1) {
+    favs.splice(idx, 1);
+  } else {
+    favs.push({ id, name, inv, img });
+  }
+
+  localStorage.setItem('pm_favorites', JSON.stringify(favs));
+  updateFavUI(id);
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  updateFavUI({{ toy.id }});
+});
+window.addEventListener('beforeunload', () => {
+  if (window.speechSynthesis) window.speechSynthesis.cancel();
+});
+
+function openQRCodeModal() {
+  const modal = document.getElementById('qrCodeModal');
+  if (modal) modal.style.display = 'flex';
+}
+function closeQRCodeModal() {
+  const modal = document.getElementById('qrCodeModal');
+  if (modal) modal.style.display = 'none';
+}
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') closeQRCodeModal();
+});
+</script>
+
+<!-- МОДАЛЬНОЕ ОКНО QR-КОДА ЭКСПОНАТА -->
+<div id="qrCodeModal" class="museum-modal" style="display:none; position:fixed; inset:0; z-index:9999; background:rgba(31,36,48,0.48); backdrop-filter:blur(6px); align-items:center; justify-content:center; padding:20px;" onclick="if(event.target===this)closeQRCodeModal()">
+  <div style="background:#FFFFFF; border:1px solid var(--line); border-radius:22px; max-width:440px; width:100%; padding:30px 26px; text-align:center; box-shadow:0 28px 68px -24px rgba(31,36,48,0.34); position:relative;" onclick="event.stopPropagation()">
+    <button type="button" onclick="closeQRCodeModal()" style="position:absolute; top:14px; right:14px; background:var(--surface); border:1px solid var(--line); color:var(--text); font-size:20px; cursor:pointer; width:34px; height:34px; display:flex; align-items:center; justify-content:center; border-radius:50%;">&times;</button>
+    
+    <div style="font-size:10.5px; text-transform:uppercase; letter-spacing:0.14em; color:var(--muted); font-weight:600; margin-bottom:8px;">ART TOYS MUSEUM · ARCHIVE REGISTRY</div>
+    <h3 style="font-family:var(--font-serif); font-size:28px; color:var(--text); margin:0 0 6px; font-weight:500; line-height:1.1;">{{ toy.name }}</h3>
+    <div style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px; color:var(--gold); font-weight:600; margin-bottom:18px;">{{ toy.inventory_number }}</div>
+
+    <div style="background:#FFFFFF; padding:14px; border-radius:14px; border:1.5px solid var(--text); display:inline-block; margin-bottom:16px;">
+      <img src="{{ qrcodeDataUrl }}" alt="QR {{ toy.inventory_number }}" style="width:220px; height:220px; display:block; image-rendering:pixelated;">
+    </div>
+
+    <p style="font-size:13px; color:var(--muted); margin-bottom:20px; line-height:1.45;">
+      Scan with any smartphone camera to open this exhibit’s passport page.
+    </p>
+
+    <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+      <a href="/toy/{{ toy.id }}/label" target="_blank" class="action-btn" style="background:var(--text); color:#FFFFFF; border-color:var(--text); font-weight:500; padding:10px 20px; border-radius:99px; text-decoration:none;">
+        Print Museum Label
+      </a>
+      <a href="{{ qrcodeDataUrl }}" download="{{ toy.inventory_number }}_qrcode.png" class="action-btn" style="background:transparent; color:var(--text); border-color:var(--text); padding:10px 20px; border-radius:99px; text-decoration:none;">
+        Download PNG
+      </a>
+    </div>
+  </div>
+</div>
+{% endblock %}

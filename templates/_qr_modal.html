@@ -1,0 +1,192 @@
+<!-- Museum Toy QR Code Modal -->
+<div id="catalogQrModal" class="museum-qr-modal" role="dialog" aria-modal="true" aria-labelledby="catalogQrModalTitle" hidden>
+  <div class="museum-qr-backdrop" onclick="closeCatalogQRModal()"></div>
+  <div class="museum-qr-dialog">
+    <button type="button" class="museum-qr-close" onclick="closeCatalogQRModal()" aria-label="Close">✕</button>
+
+    <div class="museum-qr-header">
+      <div class="museum-qr-eyebrow">
+        <span class="qr-pulse-dot"></span>
+        <span>ARCHIVE QR PASSPORT</span>
+      </div>
+      <h3 id="catalogQrModalTitle" class="museum-qr-title">Exhibit QR Code</h3>
+      <div class="museum-qr-toy-meta">
+        <span id="catalogQrModalInv" class="museum-qr-inv">INV-00000</span>
+        <span id="catalogQrModalBrand" class="museum-qr-brand"></span>
+      </div>
+    </div>
+
+    <div class="museum-qr-content">
+      <div class="museum-qr-card">
+        <!-- Frame containing the QR image -->
+        <div class="museum-qr-image-wrap">
+          <div id="catalogQrLoading" class="museum-qr-loading">
+            <span class="museum-qr-spinner"></span>
+            <span>Generating QR code...</span>
+          </div>
+          <img id="catalogQrImage" src="" alt="QR Code" class="museum-qr-img" style="display:none;" />
+        </div>
+        <div class="museum-qr-card-footer">
+          <div class="museum-qr-logo">ART TOYS MUSEUM</div>
+          <div class="museum-qr-hint">Scan with your smartphone camera to open the exhibit page</div>
+        </div>
+      </div>
+
+      <div class="museum-qr-url-box">
+        <label for="catalogQrInputUrl" class="museum-qr-url-label">Direct exhibit link:</label>
+        <div class="museum-qr-url-row">
+          <input type="text" id="catalogQrInputUrl" readonly class="museum-qr-input" />
+          <button type="button" class="museum-qr-copy-btn" onclick="copyCatalogQRUrl()" id="catalogQrCopyBtn" title="Copy link">
+            <span>Copy</span>
+          </button>
+        </div>
+        <span id="catalogQrCopyToast" class="museum-qr-toast" style="display:none;">Link copied to clipboard!</span>
+      </div>
+
+      <div class="museum-qr-actions">
+        <a id="catalogQrDownloadBtn" href="#" download="toy_qr.png" class="museum-qr-btn qr-btn-download">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+          <span>Download PNG</span>
+        </a>
+        <a id="catalogQrLabelBtn" href="#" target="_blank" class="museum-qr-btn qr-btn-label">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+          <span>Print Label</span>
+        </a>
+        <a id="catalogQrOpenBtn" href="#" class="museum-qr-btn qr-btn-open">
+          <span>Open Exhibit Page →</span>
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function openCatalogQRModal(event, toyId, invNumber, toyName, toyBrand) {
+  if (event) {
+    if (typeof event.preventDefault === 'function') event.preventDefault();
+    if (typeof event.stopPropagation === 'function') event.stopPropagation();
+  }
+  const modal = document.getElementById('catalogQrModal');
+  if (!modal) return;
+
+  const titleEl = document.getElementById('catalogQrModalTitle');
+  const invEl = document.getElementById('catalogQrModalInv');
+  const brandEl = document.getElementById('catalogQrModalBrand');
+  const qrImg = document.getElementById('catalogQrImage');
+  const loading = document.getElementById('catalogQrLoading');
+  const inputUrl = document.getElementById('catalogQrInputUrl');
+  const downloadBtn = document.getElementById('catalogQrDownloadBtn');
+  const labelBtn = document.getElementById('catalogQrLabelBtn');
+  const openBtn = document.getElementById('catalogQrOpenBtn');
+  const toast = document.getElementById('catalogQrCopyToast');
+
+  if (toast) toast.style.display = 'none';
+
+  if (titleEl) titleEl.textContent = toyName || ('Exhibit #' + toyId);
+  if (invEl) invEl.textContent = invNumber || ('ID: ' + toyId);
+  if (brandEl) brandEl.textContent = toyBrand ? ('· ' + toyBrand) : '';
+
+  const canonicalUrl = window.location.origin + '/toy/' + toyId;
+  if (inputUrl) inputUrl.value = canonicalUrl;
+  if (openBtn) openBtn.href = '/toy/' + toyId;
+  if (labelBtn) labelBtn.href = '/toy/' + toyId + '/label';
+  if (downloadBtn) {
+    downloadBtn.href = '/api/toy/' + toyId + '/qrcode.png';
+    downloadBtn.download = (invNumber ? invNumber.replace(/[^a-zA-Z0-9_-]/g, '_') : ('toy_' + toyId)) + '_QR.png';
+  }
+
+  // Open modal
+  modal.removeAttribute('hidden');
+  document.body.style.overflow = 'hidden';
+
+  // State loading
+  if (qrImg) qrImg.style.display = 'none';
+  if (loading) {
+    loading.innerHTML = '<span class="museum-qr-spinner"></span><span>Generating QR code...</span>';
+    loading.style.display = 'flex';
+  }
+
+  // Fetch QR Code data
+  fetch('/api/toy/' + toyId + '/qrcode')
+    .then(res => {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.json();
+    })
+    .then(data => {
+      if (data && data.qrcode_data_url) {
+        if (qrImg) {
+          qrImg.src = data.qrcode_data_url;
+          qrImg.style.display = 'block';
+        }
+        if (loading) loading.style.display = 'none';
+        if (inputUrl && data.url) inputUrl.value = data.url;
+      } else {
+        throw new Error('No QR data');
+      }
+    })
+    .catch(err => {
+      // Fallback directly to image endpoint
+      if (qrImg) {
+        qrImg.onload = () => {
+          qrImg.style.display = 'block';
+          if (loading) loading.style.display = 'none';
+        };
+        qrImg.onerror = () => {
+          if (loading) loading.innerHTML = '<span style="color:#b3261e;font-weight:500;">Failed to load QR code</span>';
+        };
+        qrImg.src = '/api/toy/' + toyId + '/qrcode.png?t=' + Date.now();
+      }
+    });
+}
+
+function closeCatalogQRModal() {
+  const modal = document.getElementById('catalogQrModal');
+  if (modal) {
+    modal.setAttribute('hidden', '');
+    document.body.style.overflow = '';
+  }
+}
+
+function copyCatalogQRUrl() {
+  const inputUrl = document.getElementById('catalogQrInputUrl');
+  const toast = document.getElementById('catalogQrCopyToast');
+  const btn = document.getElementById('catalogQrCopyBtn');
+  if (!inputUrl) return;
+
+  const urlText = inputUrl.value;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(urlText)
+      .then(() => triggerCopySuccess())
+      .catch(() => fallbackCopy());
+  } else {
+    fallbackCopy();
+  }
+
+  function fallbackCopy() {
+    try {
+      inputUrl.select();
+      inputUrl.setSelectionRange(0, 99999);
+      document.execCommand('copy');
+      triggerCopySuccess();
+    } catch (e) {}
+  }
+
+  function triggerCopySuccess() {
+    if (toast) {
+      toast.style.display = 'block';
+      setTimeout(() => { toast.style.display = 'none'; }, 2500);
+    }
+    if (btn) {
+      const orig = btn.innerHTML;
+      btn.innerHTML = '✓ Copied';
+      setTimeout(() => { btn.innerHTML = orig; }, 2000);
+    }
+  }
+}
+
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    closeCatalogQRModal();
+  }
+});
+</script>

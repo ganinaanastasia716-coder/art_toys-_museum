@@ -1,0 +1,736 @@
+/* ART TOYS MUSEUM — светлая музейная тема. Подключается после style.css и переопределяет переменные. */
+:root{--font-family:Onest,system-ui,sans-serif;--font-main:Onest,system-ui,sans-serif;--font-display:"Inter","Onest",system-ui,sans-serif;--font-serif:"Cormorant Garamond",Georgia,serif;
+--bg:#FFFFFF;--surface:#F7F3EA;--surface2:#EDE4D3;--text:#1F2430;--muted:#6B6A66;--line:#1f243022;
+--gold:#8a6d3b;--lilac:#5951a6;--mint:#1c7c66;--pink:#a9417f;--cobalt:#2E48D8;--radius:20px}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:var(--font-main)}
+.ambient{display:none}
+h1,h2,h3,.home-brand-name{font-family:var(--font-serif);font-weight:500;letter-spacing:-.01em}
+h2{font-size:clamp(30px,4vw,48px);line-height:1}
+.muted,small{color:var(--muted)}
+a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--cobalt);outline-offset:3px}
+/* шапка и навигация */
+.topbar{border-bottom:1px solid var(--line)}
+.brandmark{color:var(--text)}
+.brand-type{font-family:var(--font-serif);font-size:22px;font-weight:500}
+.brand-type b{color:var(--text);font-weight:500;font-style:italic}
+.brand-type small{font-family:var(--font-main);font-size:9px;color:var(--muted);letter-spacing:.06em}
+.brand-glyph{text-shadow:none}
+.nav{background:rgba(255,255,255,.92)!important;border-top:1px solid var(--line)!important}
+.nav a{color:var(--muted)}
+.nav a.active{color:var(--cobalt)}
+.flash{background:var(--surface2);color:var(--text)}
+/* главный экран */
+.hero-g{position:relative;width:var(--vw,100vw);margin-left:calc(50% - var(--vw,100vw)/2);overflow:hidden;background:#cdb7af}
+.hg-blur{position:absolute;inset:-40px;background:url(/static/images/rooms/card_all_collection.jpg?v=3) center/cover;filter:blur(28px) saturate(.9)}
+.hg-stage{position:relative;margin:0 auto;width:min(var(--vw,100vw),calc(88vh*1.7917));aspect-ratio:1376/768;container-type:inline-size}
+.hg-media{position:absolute;inset:0;overflow:hidden}
+.hg-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;will-change:transform}
+.hg-head{position:absolute;left:0;right:0;top:11.5%;z-index:2;pointer-events:none;display:flex;justify-content:space-between;align-items:flex-start;gap:clamp(12px,2vw,28px);padding:0 20.5%}
+.hg-head>*{min-width:0}
+.hg-title{font-family:var(--font-display);font-size:clamp(22px,3.85cqw,64px);line-height:.94;letter-spacing:-.035em;margin:0;text-align:left;font-weight:300;color:#161A24;display:flex;flex-direction:column;align-items:flex-start}
+.hg-title span{display:block}
+.hg-title .hg-t2{color:rgba(22,26,36,.48)}
+.hg-right{display:flex;flex-direction:column;align-items:flex-end;text-align:right;gap:clamp(5px,.8cqw,12px);max-width:48%}
+.hg-side{font-family:var(--font-display);font-size:clamp(10px,1.05cqw,15px);line-height:1.3;margin:0;color:#161A24}
+.hg-count{font-family:var(--font-display);font-weight:400;font-size:clamp(18px,3.05cqw,49px);line-height:1;letter-spacing:-.025em;color:#161A24;white-space:nowrap;font-variant-numeric:tabular-nums}
+.hg-r{text-align:right;white-space:nowrap}
+.hg-outlines{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;filter:drop-shadow(0 0 3px rgba(255,255,255,.9))}
+.hg-pa{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.hg-pa path.hg-hit{fill:transparent;stroke:transparent;stroke-width:0;pointer-events:none;vector-effect:non-scaling-stroke}
+.hg-pa path.hg-stroke{fill:rgba(255,255,255,0);pointer-events:all;cursor:pointer;stroke:#fff;stroke-width:2.2;vector-effect:non-scaling-stroke;stroke-linejoin:round;animation:hgblink 2.4s ease-in-out infinite}
+.hg-pa:nth-child(3n+2) path.hg-stroke{animation-delay:.8s}.hg-pa:nth-child(3n) path.hg-stroke{animation-delay:1.6s}
+.hg-pa:hover path.hg-stroke,.hg-pa:focus-visible path.hg-stroke,.hg-pa:active path.hg-stroke,.hg-pa.is-tap path.hg-stroke{animation:none;opacity:1;fill:rgba(255,255,255,.18);stroke-width:3}
+.hg-pa:focus{outline:none}
+.hg-lab{position:absolute;z-index:4;transform:translate(-50%,calc(-100% - 10px));white-space:nowrap;background:#fff;color:#1F2430;border-radius:99px;padding:6px 14px;font-size:14px;text-transform:uppercase;letter-spacing:.04em;box-shadow:0 8px 22px -10px rgba(31,36,48,.35);opacity:0;pointer-events:none;transition:opacity .2s ease}
+.hg-lab.on{opacity:1}.hg-lab small{margin-left:8px;color:var(--muted);font-size:12px;text-transform:none;letter-spacing:0}
+@keyframes hgblink{0%,100%{opacity:.22}50%{opacity:1}}
+.hg-all{position:absolute;left:50%;bottom:4%;z-index:3;transform:translateX(-50%);background:transparent;color:#1F2430;border:1.5px solid #1F2430;border-radius:99px;padding:10px 26px;font-size:15px;text-decoration:none;white-space:nowrap;transition:background .25s,color .25s}
+.hg-all:hover,.hg-all:focus-visible,.hg-all:active{background:#1F2430;color:#fff}
+@media(prefers-reduced-motion:reduce){.hg-pa path.hg-stroke{animation:none;opacity:.85}}
+@supports(height:100dvh){@media(min-width:769px) and (min-aspect-ratio:1/1){.hg-stage{width:min(var(--vw,100vw),calc(88dvh*1.7917))}}}
+@media(pointer:coarse){.hg-pa path.hg-hit{stroke-width:26px;pointer-events:all}}
+@media(max-width:768px),(max-aspect-ratio:1/1){.hg-stage{width:100%!important;max-width:100%!important;aspect-ratio:auto!important;height:auto!important;display:flex;flex-direction:column;align-items:center;padding-bottom:clamp(18px,4vw,28px)}.hg-head{position:relative;left:auto;right:auto;top:auto;width:100%;order:1;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:10px 14px;padding:clamp(18px,4.5vw,32px) clamp(14px,4vw,28px) clamp(14px,3.2vw,22px);z-index:1}.hg-title{font-size:clamp(34px,11vw,70px);line-height:.94;font-weight:300;overflow-wrap:break-word}.hg-right{max-width:48vw;gap:6px}.hg-head .hg-tag{font-size:clamp(8.5px,2.2vw,11.5px)}.hg-count{font-size:clamp(20px,6vw,34px)}.hg-media{position:relative;inset:auto;order:2;width:100%;aspect-ratio:1376/768;z-index:1;overflow:hidden}.hg-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}.hg-outlines{display:block}.hg-pa path.hg-hit{stroke-width:26px;pointer-events:all}.hg-pa path.hg-stroke{stroke-width:1.8}.hg-lab{padding:4px 10px;font-size:11.5px;transform:translate(-50%,calc(-100% - 6px))}.hg-lab small{margin-left:5px;font-size:10px}.hg-all{position:relative;left:auto;bottom:auto;transform:none;order:3;margin-top:clamp(14px,3.5vw,22px);z-index:2;background:rgba(255,255,255,.72);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}}
+.curator-quote-card,.museum-summary-stats-widget,.search-bar-ref,.faq-item,.search-live-suggestions{background:var(--surface)!important;color:var(--text)!important;border:1px solid var(--line)!important;box-shadow:none!important}
+.search-bar-ref input{color:var(--text)!important;background:transparent!important}
+.suggestion-item{color:var(--text)}
+/* карусель брендов */
+.rail-wrap{margin:0 calc(-1*clamp(14px,3vw,25px))}
+.rail{display:flex;gap:26px;overflow-x:auto;padding:34px clamp(14px,3vw,25px) 54px;scrollbar-width:none;cursor:grab;align-items:center}
+.rail::-webkit-scrollbar{display:none}.rail.drag{cursor:grabbing}.rail.drag a{pointer-events:none}
+.rcard{flex:0 0 clamp(250px,28vw,340px);aspect-ratio:3/4;border-radius:999px 999px 20px 20px;overflow:hidden;position:relative;display:flex;flex-direction:column;justify-content:flex-end;background:rgba(var(--rgb),1);color:var(--text-col);transform:scale(.88);opacity:.62;transition:transform .5s cubic-bezier(.2,.8,.2,1),opacity .5s,box-shadow .5s}
+.rcard.on{transform:scale(1.04);opacity:1;box-shadow:0 30px 50px -28px rgba(31,36,48,.5)}
+.rcard:hover{opacity:1}
+.rcard img{position:absolute;inset:0 0 24% 0;width:100%;height:76%;object-fit:cover;pointer-events:none;transition:transform .8s cubic-bezier(.2,.8,.2,1)}
+.rcard:hover img{transform:scale(1.05)}
+.rcard .cap{position:relative;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:18px 22px;min-height:24%}
+.rcard .cap strong{font:500 26px/1 var(--font-serif);display:block}
+.rcard .cap span{font-size:13px;color:var(--accent)}
+.rcard .cap em{font-style:normal;font-size:13px;white-space:nowrap}
+.rail-ctl{display:flex;gap:10px;align-items:center}
+.rail-ctl button{font:inherit;border:1px solid var(--text);background:none;color:var(--text);border-radius:99px;padding:8px 18px;cursor:pointer}
+.rail-ctl button:hover{background:var(--text);color:var(--bg)}
+.home-all-collection-card{border:1px solid var(--line);border-radius:20px;overflow:hidden;background:var(--surface);color:var(--text)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* шапка */
+.topbar{display:flex!important;justify-content:space-between;align-items:center;gap:clamp(10px,1.8vw,22px);height:auto!important;padding:18px 0;min-width:0;font-family:var(--font-display)}
+.tb-links{display:flex;align-items:center;gap:clamp(6px,1vw,10px);font-size:13.5px;font-weight:400;min-width:0;flex:1 1 auto;scrollbar-width:none}
+.tb-links::-webkit-scrollbar{display:none}
+.tb-links a,.tb-map,.tb-scan{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;flex-shrink:0;background:transparent;color:#1F2430;border:1.5px solid #1F2430;border-radius:99px;padding:7px 16px;min-height:36px;font-size:13.5px;font-weight:400;line-height:1.1;text-decoration:none;transition:background .25s,color .25s,border-color .25s}
+.tb-links a:hover,.tb-links a:focus-visible,.tb-links a:active,.tb-links a.active,.tb-map:hover,.tb-map:focus-visible,.tb-map:active,.tb-map.active,.tb-scan:hover,.tb-scan:focus-visible,.tb-scan:active,.tb-scan.active{background:#1F2430;color:#fff;border-color:#1F2430}
+.tb-right{display:flex;align-items:center;gap:clamp(6px,1vw,10px);flex-shrink:0;font-size:13.5px;font-weight:400}
+@media(min-width:769px) and (max-width:980px){.tb-links,.tb-right{gap:6px}.tb-links a,.tb-map,.tb-scan{padding:6px 12px;font-size:12.5px;min-height:34px}}
+@media(max-width:768px){.topbar{gap:8px!important;padding:12px 0!important}.tb-links{display:flex!important;overflow-x:auto;-webkit-overflow-scrolling:touch;gap:7px!important;padding:2px 4px 2px 0}.tb-right{gap:7px!important}.tb-links a,.tb-map,.tb-scan{padding:6px 12px!important;font-size:12px!important;min-height:34px!important}}
+@media(max-width:520px){.tb-map{display:none!important}}
+@media(max-width:360px){.tb-links{gap:6px!important}.tb-links a,.tb-map,.tb-scan{padding:5px 10px!important;font-size:11.5px!important;min-height:32px!important}}
+.hg-tag{font-family:var(--font-display);font-weight:500;text-transform:uppercase;letter-spacing:.08em;font-size:clamp(8px,.82cqw,12px)}
+/* на главной: меню прямо поверх баннера без белого фона, овальные кнопки как «В коллекцию» */
+.shell.is-home{position:relative}
+.shell.is-home .topbar{position:absolute;top:clamp(8px,1.1vw,15px);left:50%;transform:translateX(-50%);width:min(var(--vw,100vw),calc(88vh*1.7917));max-width:100%;z-index:12;background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important;border-bottom:0!important;padding:0 clamp(16px,3.2vw,48px)!important;justify-content:center;gap:clamp(6px,1vw,10px)}
+@supports(height:100dvh){@media(min-width:769px) and (min-aspect-ratio:1/1){.shell.is-home .topbar{width:min(var(--vw,100vw),calc(88dvh*1.7917))}}}
+.shell.is-home .topbar .tb-links,.shell.is-home .topbar .tb-right{flex:0 1 auto;gap:clamp(6px,1vw,10px)}
+.shell.is-home .topbar a,.shell.is-home .topbar .tb-scan{color:#1F2430;background:transparent;border:1.5px solid #1F2430;border-radius:99px;padding:6px 15px;min-height:32px;font-size:13px;font-weight:400;text-decoration:none;transition:background .25s,color .25s,border-color .25s}
+.shell.is-home .topbar a:hover,.shell.is-home .topbar a:focus-visible,.shell.is-home .topbar a:active,.shell.is-home .topbar a.active,.shell.is-home .topbar .tb-scan:hover,.shell.is-home .topbar .tb-scan:focus-visible,.shell.is-home .topbar .tb-scan:active,.shell.is-home .topbar .tb-scan.active{background:#1F2430;color:#fff;border-color:#1F2430}
+@media(min-width:769px) and (max-width:1240px){.shell.is-home .topbar{top:8px;gap:6px}.shell.is-home .topbar .tb-links,.shell.is-home .topbar .tb-right{gap:6px}.shell.is-home .topbar a,.shell.is-home .topbar .tb-scan{padding:5px 11px;min-height:29px;font-size:12px}.hg-head{top:12.5%}.hg-title{font-size:clamp(21px,3.7cqw,54px)}}
+@media(min-width:769px) and (max-width:920px){.shell.is-home .topbar a,.shell.is-home .topbar .tb-scan{padding:4px 10px;min-height:27px;font-size:11.5px}.hg-head{top:13%;padding:0 19%}}
+@media(max-width:768px),(max-aspect-ratio:1/1){.shell.is-home .topbar{top:0;min-height:0!important;width:var(--vw,100vw)!important;max-width:var(--vw,100vw)!important;padding:10px clamp(12px,3.2vw,18px)!important;justify-content:space-between;gap:8px!important}.shell.is-home .topbar .tb-links{flex:1 1 auto;gap:7px!important;overflow-x:auto;-webkit-overflow-scrolling:touch;padding:2px 4px 2px 0}.shell.is-home .topbar .tb-right{flex-shrink:0;gap:7px!important}.shell.is-home .topbar a,.shell.is-home .topbar .tb-scan{font-size:12px!important;min-height:33px!important;padding:5px 12px!important}.hg-head{padding-top:clamp(58px,14vw,72px)!important}}
+@media(max-width:360px){.shell.is-home .topbar .tb-links{gap:6px!important}.shell.is-home .topbar a,.shell.is-home .topbar .tb-scan{font-size:11.5px!important;padding:5px 10px!important;min-height:31px!important}}
+/* переключатель языка EN / RU в шапке */
+.tb-lang{display:inline-flex;align-items:center;border:1.5px solid #1F2430;border-radius:99px;padding:2px;gap:2px;flex-shrink:0;background:transparent}
+.tb-lang a{display:inline-flex;align-items:center;justify-content:center;border:0!important;border-radius:99px;padding:4px 10px!important;min-height:28px!important;font-size:12px!important;font-weight:500!important;letter-spacing:.04em;line-height:1;color:#1F2430;background:transparent;text-decoration:none;transition:background .2s,color .2s;white-space:nowrap}
+.tb-lang a:hover,.tb-lang a:focus-visible{background:rgba(31,36,48,.1);color:#1F2430}
+.tb-lang a.active{background:#1F2430!important;color:#fff!important}
+.shell.is-home .topbar .tb-lang{border:1.5px solid #1F2430;background:transparent;padding:2px}
+.shell.is-home .topbar .tb-lang a{border:0!important;padding:3px 9px!important;min-height:24px!important;font-size:11.5px!important}
+.shell.is-home .topbar .tb-lang a.active{background:#1F2430!important;color:#fff!important}
+@media(max-width:768px){.tb-lang a{padding:4px 8px!important;min-height:26px!important;font-size:11px!important}.shell.is-home .topbar .tb-lang a{padding:3px 7px!important;min-height:24px!important;font-size:10.5px!important}}
+@media(max-width:420px){.tb-scan{padding:5px 10px!important}}
+#about,#exhibitions,#visit{scroll-margin-top:24px}
+/* вступление: цитата и сканер */
+.home-intro-with-manifest{display:grid!important;grid-template-columns:minmax(0,1fr) auto;gap:48px;align-items:center;padding:72px 0 40px!important}
+.curator-quote-card{background:none!important;border:0!important;padding:0!important;box-shadow:none!important;min-width:0}
+.quote-sign{display:none!important}
+.quote-phrase{font:italic 400 clamp(24px,3.2vw,40px)/1.22 var(--font-serif)!important;margin:0!important;color:var(--text)!important}
+.quote-byline{font-size:12px!important;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)!important;margin-top:20px}
+.photo-search-btn-ref{display:inline-flex!important;flex-direction:row!important;align-items:center;gap:10px;background:transparent!important;color:var(--text)!important;border:1.5px solid var(--text)!important;border-radius:99px!important;padding:14px 28px!important;box-shadow:none!important;width:auto!important;min-width:0!important;min-height:0!important;height:auto!important;font-size:15px;white-space:nowrap;transition:background .25s,color .25s}
+.photo-search-btn-ref:hover{background:var(--text)!important;color:var(--bg)!important}
+.camera-icon-ref{width:20px!important;height:20px!important;background:none!important;border:0!important;box-shadow:none!important;padding:0!important;margin:0!important;flex-shrink:0}
+.camera-icon-ref svg{width:20px;height:20px}
+@media(max-width:768px){.home-intro-with-manifest{grid-template-columns:1fr!important;gap:22px!important;padding:36px 0 22px!important}.home-header-manifest{padding:0!important;border-radius:0!important}.photo-search-btn-ref{max-width:100%!important;justify-self:start!important;min-height:44px!important;padding:12px 22px!important;font-size:14px!important;white-space:normal!important;text-align:center!important}}
+/* цифра фонда и поиск */
+.museum-summary-stats-widget.stats-k{display:flex!important;align-items:baseline;gap:18px;flex-wrap:wrap;padding:24px 0!important;border:0!important;border-top:1px solid var(--line)!important;border-bottom:1px solid var(--line)!important;background:none!important;border-radius:0!important;margin:0 0 30px!important}
+.sk-num{font:400 clamp(36px,5.5vw,60px)/1 var(--font-serif);letter-spacing:-.02em}.sk-label{color:var(--muted)}
+.search-bar-ref{border-radius:99px!important;min-height:56px}
+.search-bar-ref input{min-width:0!important;width:100%!important}
+/* видео-блок: буквы TOY MUSEUM с видео внутри */
+.vid{position:relative;width:var(--vw,100vw);margin-left:calc(50% - var(--vw,100vw)/2);margin-top:clamp(28px,5vw,50px);background:var(--bg);overflow:hidden}
+.vid-sticky{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(18px,3vh,34px);padding:clamp(20px,4vw,40px) 0 0;width:100%;box-sizing:border-box}
+#vidCanvas{display:block;max-width:100%;height:auto}
+.vid-foot{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;max-width:100%;box-sizing:border-box}
+.vid-foot p{margin:0;font:400 clamp(18px,2vw,26px)/1.2 var(--font-serif)}
+.vid-btn{border:1.5px solid var(--text);border-radius:99px;padding:11px 28px;font-size:15px;color:var(--text);text-decoration:none;white-space:nowrap;transition:background .25s,color .25s}
+.vid-btn:hover{background:var(--text);color:var(--bg)}
+@media(max-width:768px){.vid-foot{flex-direction:column;align-items:flex-start;gap:14px;width:100%!important;padding:0 clamp(12px,3vw,20px)}}
+
+/* футер */
+.site-foot{display:grid;grid-template-columns:1fr auto 1fr;gap:24px;align-items:center;padding:0;margin-top:72px}
+.sf-mark{font:400 24px/1 var(--font-serif);letter-spacing:-.01em}.sf-mark b{font-weight:400;font-style:italic}
+.sf-brand small{display:block;margin-top:8px;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);max-width:30ch}
+.sf-links{display:flex;gap:24px;font-size:14px}.sf-links a:hover{color:var(--cobalt)}
+.sf-where{margin:0;text-align:right;font-size:13px;color:var(--muted)}
+@media(max-width:700px){.site-foot{grid-template-columns:1fr;gap:16px;text-align:left}.sf-where{text-align:left}}
+
+/* частные экскурсии */
+.visit{padding:72px 0 12px}
+.lead-m{max-width:56ch;color:var(--muted);margin:10px 0 0}
+.visit-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;margin:30px 0 8px}
+.visit-city{border-top:1.5px solid var(--text);padding-top:18px}
+.visit-city h3{font:400 clamp(26px,3vw,38px)/1.1 var(--font-serif);margin:0 0 10px}
+.visit-city p{margin:0;color:var(--muted);max-width:34ch}
+.btn-o{border:1.5px solid var(--text);background:transparent;color:var(--text);border-radius:99px;padding:13px 30px;font-size:15px;cursor:pointer;transition:background .25s,color .25s}
+.btn-o:hover,.btn-o:focus-visible{background:var(--text);color:var(--bg)}
+@media(max-width:700px){.visit{padding-top:56px}.visit-grid{grid-template-columns:1fr;gap:22px}}
+
+/* выставки */
+.expo{padding:36px 0 0}
+.expo-list{margin-top:30px;border-bottom:1.5px solid var(--text)}
+.expo-row{display:grid;grid-template-columns:minmax(160px,.7fr) 2fr auto;gap:24px;align-items:baseline;border-top:1.5px solid var(--text);padding:28px 0;transition:padding .35s cubic-bezier(.2,.8,.2,1)}
+.expo-row:hover{padding-left:14px}
+.expo-date{font:400 clamp(20px,2.4vw,30px)/1.15 var(--font-serif)}
+.expo-title{font:400 clamp(32px,4.6vw,60px)/1 var(--font-serif);letter-spacing:-.02em;margin:0}
+.expo-meta{margin:12px 0 0;color:var(--muted)}
+.expo-handle{color:var(--text)}
+.expo-tag{border:1px solid var(--line);border-radius:99px;padding:5px 14px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+@media(max-width:700px){.expo{padding-top:28px}.expo-row{grid-template-columns:1fr;gap:10px}.expo-tag{justify-self:start}}
+
+/* выставки: управление хранителем */
+.expo-head{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.expo-side{display:flex;align-items:center;gap:16px}
+.expo-photo{width:132px;aspect-ratio:4/3;object-fit:cover;border-radius:14px;display:block}
+.expo-tag.expo-now{border-color:var(--text);color:var(--text)}
+.expo-tag.expo-soon{border-color:var(--cobalt);color:var(--cobalt)}
+.expo-empty{margin:0;padding:28px 0;color:var(--muted)}
+.expo-admin{margin:14px 0 0;display:flex;gap:18px}
+.expo-link{background:none;border:0;padding:0;font:inherit;font-size:13px;color:var(--muted);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.expo-link:hover{color:var(--cobalt)}
+.expo-modal{position:fixed;inset:0;z-index:200;background:rgba(31,36,48,.45);display:grid;place-items:center;padding:16px;overflow:auto}
+.expo-modal[hidden]{display:none}
+.expo-form{background:#fff;color:var(--text);border-radius:22px;padding:28px;width:min(520px,100%);display:grid;gap:14px;max-height:94vh;overflow:auto}
+.expo-form h3{font:400 32px/1 var(--font-serif);margin:0 0 4px}
+.expo-form label{display:grid;gap:6px;font-size:13px;color:var(--muted)}
+.expo-form input:not([type=checkbox]):not([type=file]){border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:12px;padding:11px 14px;font:inherit;font-size:15px}
+.expo-dates{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.expo-check{display:flex!important;align-items:center;gap:8px}
+.expo-err{margin:0;color:#b3261e;font-size:14px}
+.expo-actions{display:flex;align-items:center;gap:20px;margin-top:4px}
+@media(max-width:700px){.expo-side{justify-content:space-between}.expo-photo{width:104px}}
+
+a.expo-handle{color:var(--text);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line);transition:color .2s,text-decoration-color .2s}
+a.expo-handle:hover{color:var(--cobalt);text-decoration-color:var(--cobalt)}
+
+/* О музее */
+.about{padding:84px 0 0}
+.eyebrow{margin:0 0 14px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.about h2{max-width:20ch;font-size:clamp(32px,5vw,68px);line-height:1}
+.about-grid{display:grid;grid-template-columns:1.25fr 1fr;gap:clamp(24px,5vw,72px);margin-top:34px;align-items:start}
+.about-lead{margin:0;font:400 clamp(19px,2vw,26px)/1.4 var(--font-serif)}
+.about-steps{list-style:none;margin:0;padding:0;display:grid;gap:0}
+.about-steps li{display:grid;grid-template-columns:110px 1fr;gap:16px;padding:16px 0;border-top:1.5px solid var(--text);align-items:baseline}
+.about-steps li:last-child{border-bottom:1.5px solid var(--text)}
+.about-steps b{font:400 clamp(24px,2.4vw,32px)/1 var(--font-serif)}
+.about-steps span{color:var(--muted);font-size:15px}
+.about-more{margin-top:30px;text-align:right}
+.about-more summary{display:inline-flex;align-items:center;min-height:44px;border:1.5px solid var(--text);border-radius:99px;padding:0 26px;cursor:pointer;list-style:none;font-size:15px;transition:background .25s,color .25s}
+.about-more summary::-webkit-details-marker{display:none}
+.about-more summary:hover{background:var(--text);color:var(--bg)}
+.about-more[open] summary{margin-bottom:26px}
+.about-more[open] summary::after{content:" ↑";margin-left:8px}
+.about-text{columns:2;column-gap:clamp(28px,5vw,72px);max-width:1100px;text-align:left}
+.about-text h3{font:400 clamp(24px,2.4vw,32px)/1.1 var(--font-serif);margin:0 0 10px;break-after:avoid}
+.about-text p,.about-text ul{margin:0 0 18px;color:var(--muted)}
+.about-text ul{padding-left:20px}.about-text li{margin-bottom:8px}
+.about-text h3:not(:first-child){margin-top:26px}
+/* Новые поступления */
+.arr{padding:72px 0 0}
+.arr-rail{display:grid;grid-auto-flow:column;grid-auto-columns:clamp(210px,23vw,300px);gap:18px;overflow-x:auto;scroll-snap-type:x proximity;padding:28px 0 8px;scrollbar-width:none}
+.arr-rail::-webkit-scrollbar{display:none}
+.arr-card{margin:0;scroll-snap-align:start}
+.arr-ph{aspect-ratio:4/5;border-radius:18px;overflow:hidden;background:var(--surface2)}
+.arr-ph img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .8s cubic-bezier(.2,.8,.2,1)}
+.arr-card:hover .arr-ph img{transform:scale(1.04)}
+.arr-card figcaption{padding:14px 2px 0;display:grid;gap:4px}
+.arr-card strong{font:500 24px/1.1 var(--font-serif)}
+.arr-card span{color:var(--muted);font-size:14px}
+.arr-card .expo-admin{margin:8px 0 0;font-style:normal}
+/* адаптация: телефон, планшет, ноутбук */
+html,body{overflow-x:clip}
+img,video,canvas{max-width:100%}
+.btn-o,.vid-btn,.hg-all{min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+@media(min-width:769px) and (max-width:1100px){
+  .home-intro-with-manifest{gap:28px!important}
+  .expo-row{grid-template-columns:minmax(130px,.8fr) 2fr auto;gap:18px}
+  .about-grid{grid-template-columns:1fr}
+  .about-text{columns:1}
+}
+@media(max-width:900px){
+  .visit-grid{grid-template-columns:1fr 1fr}
+  .site-foot{grid-template-columns:1fr auto}.sf-where{grid-column:1/-1;text-align:left}
+}
+@media(max-width:768px){
+  .about{padding-top:48px}.about-grid{grid-template-columns:1fr}.about-text{columns:1}
+  .about-steps li{grid-template-columns:minmax(84px,auto) 1fr;gap:8px 14px}
+  .arr{padding-top:44px}.arr-rail{grid-auto-columns:clamp(190px,66vw,270px);padding:20px 0 8px}
+  .expo-head{align-items:flex-start}
+}
+@media(max-width:560px){.visit-grid{grid-template-columns:1fr}.site-foot{grid-template-columns:1fr}}
+
+/* полоса игрушек под футером (из баннера): белый фон картинки сливается со страницей */
+.foot-toys{width:var(--vw,100vw);margin:clamp(20px,4vw,34px) 0 0 calc(50% - var(--vw,100vw)/2);line-height:0;overflow:hidden;background:var(--bg)}
+.foot-toys img{display:block;width:100%;max-width:1700px;height:auto;margin:0 auto;mix-blend-mode:multiply}
+.sf-brand small{font-size:11px;letter-spacing:.1em;max-width:34ch}
+
+/* совместимость со style.css: переполнение, контраст кнопки сканера, поиск и мобильная цитата */
+html,body{overflow-x:clip!important}
+.photo-search-btn-ref span,.camera-icon-ref{color:inherit!important;font-size:inherit!important}
+.search-bar-ref{height:auto!important;min-height:56px}
+.home-header-manifest .quote-phrase{font:italic 400 clamp(24px,3.2vw,40px)/1.22 var(--font-serif)!important}
+.home-header-manifest .quote-byline{font-size:12px!important;letter-spacing:.12em!important}
+
+/* ==========================================================================
+   ВНУТРЕННИЕ СТРАНИЦЫ — ЕДИНАЯ СВЕТЛАЯ РЕДАКЦИОННАЯ ТЕМА ART TOYS MUSEUM
+   ========================================================================== */
+:root{
+  --danger:#b3261e;
+  --danger-bg:rgba(179,38,30,.08);
+  --danger-line:rgba(179,38,30,.28);
+  --mint-bg:rgba(28,124,102,.09);
+  --mint-line:rgba(28,124,102,.28);
+  --gold-bg:rgba(138,109,59,.09);
+  --gold-line:rgba(138,109,59,.3);
+  --lilac-bg:rgba(89,81,166,.09);
+  --lilac-line:rgba(89,81,166,.28);
+  --cobalt-bg:rgba(46,72,216,.08);
+  --cobalt-line:rgba(46,72,216,.28);
+  --shadow-soft:0 16px 38px -24px rgba(31,36,48,.22);
+  --shadow-modal:0 28px 68px -24px rgba(31,36,48,.34);
+}
+
+/* Глобальная типографика, навигация и базовые контролы */
+a{color:inherit}
+select:focus-visible,textarea:focus-visible{outline:2px solid var(--cobalt);outline-offset:2px}
+input,select,textarea{font-family:var(--font-main)}
+::placeholder{color:var(--muted);opacity:.78}
+
+.tb-links a,.tb-map,.tb-scan{color:#1F2430;text-decoration:none;border-color:#1F2430}
+.tb-links a:hover,.tb-links a:focus-visible,.tb-links a:active,.tb-links a.active,.tb-map:hover,.tb-map:focus-visible,.tb-map:active,.tb-map.active,.tb-scan:hover,.tb-scan:focus-visible,.tb-scan:active,.tb-scan.active{background:#1F2430;color:#fff;border-color:#1F2430}
+.tb-links a.active::after,.tb-map.active::after{content:none}
+
+.nav{background:rgba(255,255,255,.94)!important;border-top:1px solid var(--line)!important;box-shadow:0 -8px 24px -18px rgba(31,36,48,.18)!important;backdrop-filter:blur(12px)}
+.nav a{color:var(--muted)!important;transition:color .18s}
+.nav a:hover{color:var(--text)!important}
+.nav a.active{color:var(--cobalt)!important}
+.nav a.active span{text-shadow:none!important}
+.nav a.admin-nav-item.active .admin-nav-badge{background:var(--cobalt);color:#fff}
+
+.flash{background:var(--surface2);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:13px 18px;font-size:13.5px}
+
+.site-foot-inner{border-top:1px solid var(--line);padding-top:28px;margin-top:68px}
+.site-foot-inner .sf-links a{color:var(--text);text-decoration:none}
+
+.page{padding:28px 0 18px}
+.page h1,.login h1,.empty h1{font-family:var(--font-serif);font-weight:400;font-size:clamp(34px,4.8vw,56px);line-height:1.02;letter-spacing:-.02em;color:var(--text);margin:0 0 10px;text-wrap:balance}
+.page .eyebrow{color:var(--muted);margin-bottom:10px}
+.page-header-editorial{padding:6px 0 22px;margin-bottom:24px;border-bottom:1.5px solid var(--text);display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap}
+.page-header-editorial p.lead-m{margin:8px 0 0;max-width:58ch;font-size:14.5px;line-height:1.55;color:var(--muted)}
+.page-header-meta{text-align:right;font-variant-numeric:tabular-nums}
+.page-header-meta strong{display:block;font:400 clamp(30px,4vw,44px)/1 var(--font-serif);color:var(--text)}
+.page-header-meta span{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+
+.back-link,.catalog-top-row .back-link{display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:6px 14px;border-radius:99px;border:1px solid var(--line);background:transparent;color:var(--text)!important;font-size:13px;font-weight:500;text-decoration:none;transition:background .2s,color .2s,border-color .2s}
+.back-link:hover,.catalog-top-row .back-link:hover{background:var(--text);color:var(--bg)!important;border-color:var(--text)}
+.back-link span{font-size:15px;line-height:1}
+.section-heading>a,.pages a{color:var(--text);text-decoration:none;border-bottom:1px solid var(--line)}
+.section-heading>a:hover,.pages a:hover{color:var(--cobalt);border-color:var(--cobalt)}
+
+.primary{background:var(--text);color:var(--bg);border:1.5px solid var(--text);border-radius:99px;padding:11px 24px;min-height:44px;font-family:var(--font-main);font-size:14px;font-weight:500;text-decoration:none;box-shadow:none;transition:background .2s,color .2s,border-color .2s,transform .15s}
+.primary:hover{background:#2f3646;border-color:#2f3646;color:#fff}
+.secondary{background:transparent;color:var(--text);border:1.5px solid var(--text);border-radius:99px;padding:11px 22px;min-height:44px;font-family:var(--font-main);font-size:14px;font-weight:500;text-decoration:none;box-shadow:none;transition:background .2s,color .2s,transform .15s}
+.secondary:hover{background:var(--text);color:var(--bg)}
+
+.pill,.badge,.chip{background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:99px;box-shadow:none}
+.chips span{background:var(--surface);border:1px solid var(--line);color:var(--text);border-radius:99px;padding:6px 12px;font-size:11.5px}
+
+/* 404 и вход хранителя */
+.editorial-status-page{padding:56px 0 40px;display:grid;place-items:center}
+.empty{padding:44px 28px;border:1px dashed var(--line);border-radius:20px;background:var(--surface);color:var(--muted);text-align:center}
+.editorial-empty-card{max-width:560px;width:100%;padding:48px 36px;border-style:solid;border-color:var(--line);background:var(--surface)}
+.editorial-empty-card h1{margin-bottom:12px}
+.editorial-empty-card p.muted{max-width:42ch;margin:0 auto 24px;font-size:15px;line-height:1.55}
+.editorial-status-actions{display:flex;justify-content:center;gap:12px;flex-wrap:wrap}
+
+.login{max-width:460px;width:100%;margin:24px auto;padding:38px 34px;background:var(--surface);border:1px solid var(--line);border-radius:22px;color:var(--text);box-shadow:none}
+.login h1{font-size:clamp(32px,4.5vw,44px);margin:0 0 8px}
+.login p.muted{margin:0;font-size:14.5px;line-height:1.5}
+.login form{display:grid;gap:14px;margin:24px 0 14px}
+.login input{width:100%;padding:12px 15px;min-height:46px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--text);font-size:15px;box-sizing:border-box}
+.login input:focus{outline:none;border-color:var(--text)}
+.login .primary{width:100%}
+.login small,.login-hint{display:block;font-size:11.5px;color:var(--muted);line-height:1.45}
+
+/* Общие модальные окна */
+.modal{background:rgba(31,36,48,.48);backdrop-filter:blur(6px)}
+.modalbox{background:#fff;color:var(--text);border:1px solid var(--line);border-radius:22px;padding:28px;box-shadow:var(--shadow-modal)}
+.modalbox h2{font-size:clamp(24px,3vw,32px);line-height:1.1;color:var(--text)}
+.modalbox h3{font-size:22px;color:var(--text)}
+.modalbox>button:first-child{color:var(--muted);cursor:pointer;line-height:1}
+.modalbox>button:first-child:hover{color:var(--text)}
+.modalbox a{color:var(--cobalt)}
+.researchfield{background:var(--surface);border:1px solid var(--line);border-radius:12px;color:var(--text)}
+.researchfield small{color:var(--muted)}
+.online{background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:18px}
+.online a{color:var(--cobalt)}
+
+/* Карточки общей сетки _grid.html */
+.grid{gap:18px}
+.toy{background:#fff;color:var(--text);border:1px solid var(--line);border-radius:18px;box-shadow:none;text-decoration:none;transition:transform .22s ease,border-color .22s ease,box-shadow .22s ease}
+.toy:hover{transform:translateY(-2px);border-color:var(--text);box-shadow:var(--shadow-soft)}
+.thumb{display:flex;align-items:center;justify-content:center;width:100%;height:220px;background:var(--surface);color:var(--muted);overflow:hidden;box-sizing:border-box}
+.thumb img{display:block;width:auto;height:auto;max-width:100%;max-height:100%;min-width:0;min-height:0;object-fit:contain!important;object-position:center center;padding:10px;box-sizing:border-box}
+.toyinfo{padding:14px 16px 16px}
+.toyinfo small{font-size:10.5px;color:var(--gold);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:600;letter-spacing:.04em}
+.toyinfo h3{font-family:var(--font-serif);font-size:21px;font-weight:500;line-height:1.15;color:var(--text);margin:6px 0 4px}
+.toyinfo p{font-size:12px;color:var(--muted);line-height:1.4}
+
+/* Модальное окно QR (_qr_modal.html) */
+.museum-qr-backdrop{background:rgba(31,36,48,.48);backdrop-filter:blur(6px)}
+.museum-qr-dialog{background:#fff;color:var(--text);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow-modal)}
+.museum-qr-close{background:var(--surface);color:var(--text);border:1px solid var(--line)}
+.museum-qr-close:hover{background:var(--text);color:#fff;border-color:var(--text)}
+.museum-qr-eyebrow{color:var(--muted);letter-spacing:.12em}
+.qr-pulse-dot,.live-dot,.eyebrow-dot{background:var(--mint);box-shadow:none}
+.museum-qr-title{font-family:var(--font-serif);font-size:clamp(24px,3vw,32px);font-weight:500;color:var(--text);line-height:1.1}
+.museum-qr-inv{background:var(--surface);color:var(--text);border:1px solid var(--line);font-variant-numeric:tabular-nums}
+.museum-qr-brand{color:var(--muted)}
+.museum-qr-card{background:var(--surface);border:1px solid var(--line);border-radius:16px}
+.museum-qr-image-wrap{background:#fff;border:1.5px solid var(--text);border-radius:12px}
+.museum-qr-loading{color:var(--muted)}
+.museum-qr-logo{font-family:var(--font-serif);color:var(--text);font-weight:600;letter-spacing:.08em}
+.museum-qr-hint{color:var(--muted)}
+.museum-qr-url-label{color:var(--muted)}
+.museum-qr-input{background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:10px}
+.museum-qr-copy-btn{background:transparent;color:var(--text);border:1.5px solid var(--text);border-radius:99px}
+.museum-qr-copy-btn:hover{background:var(--text);color:#fff}
+.museum-qr-toast{color:var(--mint);font-weight:600}
+.qr-btn-download,.qr-btn-label{background:transparent;color:var(--text);border:1.5px solid var(--text);border-radius:99px;text-decoration:none}
+.qr-btn-download:hover,.qr-btn-label:hover{background:var(--text);color:#fff}
+.qr-btn-open{background:var(--text);color:#fff;border:1.5px solid var(--text);border-radius:99px;text-decoration:none}
+.qr-btn-open:hover{background:#2f3646;border-color:#2f3646;color:#fff}
+
+/* Кнопки QR на карточках каталога */
+.catalog-generate-qr-btn{background:transparent;color:var(--text);border:1px solid var(--line);border-radius:99px!important;font-weight:500;transition:background .18s,color .18s,border-color .18s}
+.catalog-generate-qr-btn:hover{background:var(--text);color:#fff;border-color:var(--text)}
+.card-thumb-qr-btn{background:rgba(255,255,255,.92);color:var(--text);border:1px solid var(--line);backdrop-filter:blur(6px)}
+.card-thumb-qr-btn:hover{background:var(--text);color:#fff;border-color:var(--text)}
+
+/* ==========================================================================
+   КАТАЛОГ (/collection)
+   ========================================================================== */
+.catalog-top-row{margin-bottom:8px}
+.catalog-page .museum-summary-stats-widget:not(.stats-k){background:#fff!important;border:1px solid var(--line)!important;border-radius:16px;padding:16px 20px;margin-bottom:18px}
+.catalog-page .stat-pill-icon,.catalog-page .stat-pill-item:nth-child(3) .stat-pill-icon{background:var(--surface);color:var(--text);border:1px solid var(--line)}
+.catalog-page .stat-pill-value{font-family:var(--font-serif);font-size:clamp(26px,3vw,34px);font-weight:500;color:var(--text);line-height:1;font-variant-numeric:tabular-nums}
+.catalog-page .stat-pill-label{color:var(--muted)}
+.catalog-page .stat-pill-divider{background:var(--line)}
+.catalog-page .stat-pill-badge{background:var(--surface);color:var(--text);border:1px solid var(--line)}
+
+.manual-filter-matrix{background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:22px;box-shadow:none;margin-bottom:28px}
+.filter-input-wrap{background:#fff;border:1px solid var(--line);border-radius:99px!important;box-shadow:none}
+.filter-input-wrap:focus-within{border-color:var(--text)}
+.filter-input-wrap input{color:var(--text);background:transparent}
+.filter-search-glyph{color:var(--muted)}
+.filter-clear-cross{color:var(--muted)}
+.filter-clear-cross:hover{color:var(--text);background:var(--surface)}
+.filter-submit-btn{background:var(--text)!important;color:#fff!important;border:1.5px solid var(--text)!important;border-radius:99px!important;padding:0 24px!important;font-weight:500!important}
+.filter-submit-btn:hover{background:#2f3646!important}
+
+.filter-select-group label{color:var(--muted);font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:500}
+.filter-select-group select{background-color:#fff;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%231F2430' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;border:1px solid var(--line);color:var(--text);border-radius:12px!important}
+.filter-select-group select:focus{border-color:var(--text);outline:none}
+.filter-select-group select option{background:#fff;color:var(--text)}
+
+.active-chips-summary .chips-label{color:var(--muted)}
+.active-badge{background:#fff;color:var(--text);border:1px solid var(--line);border-radius:99px}
+.active-badge a{color:var(--muted)}
+.active-badge a:hover{color:var(--danger)}
+.reset-filter-btn{background:transparent;color:var(--text);border:1px solid var(--text);border-radius:99px}
+.reset-filter-btn:hover{background:var(--text);color:#fff}
+.room-pill-btn,.filter-pill,.filter-chip-btn{background:#fff;color:var(--text);border:1px solid var(--line)}
+.room-pill-btn.active,.filter-pill.active,.filter-chip-btn.active{background:var(--text);color:#fff;border-color:var(--text)}
+
+/* Живые подсказки поиска */
+.search-live-suggestions{background:#fff!important;border:1px solid var(--line)!important;border-radius:16px!important;box-shadow:var(--shadow-modal)!important}
+.suggestion-item{color:var(--text);background:transparent;border-bottom:1px solid var(--line)}
+.suggestion-item:last-child{border-bottom:0}
+.suggestion-item:hover{background:var(--surface)}
+.sugg-thumb{background:var(--surface);border:1px solid var(--line)}
+.suggestions-loading-header{color:var(--muted)}
+.suggestion-skeleton-item{background:transparent;border-bottom:1px solid var(--line)}
+.suggestion-skeleton-thumb{background:var(--surface2)}
+
+.collection-loading-banner{background:var(--surface);border:1px solid var(--line);color:var(--text);border-radius:14px}
+.collection-loading-banner span{color:var(--text)}
+.collection-loading-spinner,.suggestions-spinner,.museum-qr-spinner{border-color:var(--line);border-top-color:var(--text)}
+
+/* Заголовок выдачи и карточки */
+.results-meta-header{border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:22px}
+.results-meta-title h3{font-family:var(--font-serif);font-size:clamp(24px,3vw,32px);font-weight:500;color:var(--text)}
+.results-badge-count{background:var(--text);color:#fff;border-radius:99px;font-variant-numeric:tabular-nums}
+.results-meta-info{color:var(--muted)}
+
+.catalog-card{background:#fff;border:1px solid var(--line);border-radius:20px;box-shadow:none;color:var(--text);text-decoration:none;transition:transform .24s ease,border-color .24s ease,box-shadow .24s ease}
+.catalog-card:hover{transform:translateY(-3px);border-color:var(--text);box-shadow:var(--shadow-soft)}
+.card-thumb{background:var(--surface);border-bottom:1px solid var(--line)}
+.card-thumb-empty{color:var(--muted)}
+.card-inv-badge{background:rgba(255,255,255,.92);color:var(--text);border:1px solid var(--line);font-variant-numeric:tabular-nums;backdrop-filter:blur(6px)}
+.card-info{color:var(--text)}
+.card-brand{color:var(--muted);letter-spacing:.08em}
+.card-title{font-family:var(--font-serif);font-size:23px;font-weight:500;line-height:1.15;color:var(--text)}
+.mini-chip{background:var(--surface);color:var(--text);border:1px solid var(--line)}
+.mini-chip.type-chip{background:var(--surface2);color:var(--text);border-color:var(--line)}
+.mini-chip.rarity-mini{background:var(--gold-bg);color:var(--gold);border-color:var(--gold-line)}
+.card-location{color:var(--muted)}
+.card-price{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
+.card-open-link{color:var(--text);font-weight:500}
+.catalog-card:hover .card-open-link{color:var(--cobalt)}
+.catalog-count-badge{background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:99px;font-variant-numeric:tabular-nums}
+
+/* Скелетоны каталога */
+.skeleton-card{background:#fff;border:1px solid var(--line)}
+.skeleton-thumb-shimmer,.card-thumb.img-loading::before{background:linear-gradient(90deg,var(--surface) 25%,var(--surface2) 50%,var(--surface) 75%);background-size:200% 100%}
+.skeleton-shimmer-badge,.skeleton-shimmer-qr,.skeleton-shimmer-figure,.skeleton-line,.skeleton-chip-item,.skeleton-btn-box,.skeleton-link-box{background:var(--surface2)}
+
+/* Пагинация */
+.catalog-pagination{gap:8px;margin-top:32px}
+.page-nav-btn{background:transparent;color:var(--text);border:1px solid var(--line);border-radius:99px;min-width:40px;min-height:40px;padding:6px 14px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:500;text-decoration:none;font-variant-numeric:tabular-nums;transition:background .18s,color .18s,border-color .18s}
+.page-nav-btn:hover{background:var(--text);color:#fff;border-color:var(--text)}
+.page-current-number{background:var(--text);color:#fff;border:1px solid var(--text);border-radius:99px;min-width:40px;min-height:40px;padding:6px 14px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+
+/* ==========================================================================
+   КАРТА ЗАЛОВ (/map и /map/:id)
+   ========================================================================== */
+.brand-glass-sheen{display:none!important}
+.brand-glass-card{background:var(--surface);border:1px solid var(--line);color:var(--text);box-shadow:none}
+.room-map-card{background:#fff;border:1px solid var(--line);box-shadow:none;transition:transform .22s ease,border-color .22s ease,box-shadow .22s ease}
+.room-map-card:hover{transform:translateY(-3px);border-color:var(--text);box-shadow:var(--shadow-soft)}
+.selected-room-card{animation:none;border-color:var(--text)}
+.map-filter-btn{background:transparent;border:1.5px solid var(--line);color:var(--text);border-radius:99px!important;padding:9px 16px;min-height:40px;font-size:13px;font-weight:500}
+.map-filter-btn:hover{background:var(--surface);border-color:var(--text);color:var(--text)}
+.map-filter-btn.active,.map-filter-btn.active-filter{background:var(--text)!important;border-color:var(--text)!important;color:#fff!important;box-shadow:none!important}
+.room-inspect-btn,.room-toy-passport-btn{background:transparent;color:var(--text);border:1.5px solid var(--text);border-radius:99px;padding:7px 14px;font-size:12px;font-weight:500;text-decoration:none;transition:background .18s,color .18s}
+.room-inspect-btn:hover,.room-toy-passport-btn:hover{background:var(--text);color:#fff}
+.room-specimen-card{background:#fff;border:1px solid var(--line)}
+.room-specimen-card:hover{transform:translateY(-2px);border-color:var(--text);box-shadow:var(--shadow-soft)}
+.loaned-toys-map-strip{background:var(--danger-bg);border:1px solid var(--danger-line)}
+
+/* ==========================================================================
+   ПАСПОРТ ЭКСПОНАТА (/toy/:id)
+   ========================================================================== */
+.museum-passport{color:var(--text)}
+.crumb-link{color:var(--muted);text-decoration:none}
+.crumb-link:hover{color:var(--text)}
+.action-btn{background:transparent;color:var(--text);border:1.5px solid var(--text);border-radius:99px;min-height:40px;padding:8px 16px;font-size:13px;font-weight:500;box-shadow:none;transition:background .18s,color .18s,border-color .18s}
+.action-btn:hover{background:var(--text);color:#fff;border-color:var(--text)}
+.action-btn.keeper-btn{background:var(--surface);color:var(--text);border-color:var(--line)}
+.action-btn.keeper-btn:hover{background:var(--text);color:#fff;border-color:var(--text)}
+.action-btn.favorite-btn.is-favorited{background:var(--gold-bg);color:var(--gold);border-color:var(--gold)}
+
+.showcase-frame{background:var(--surface);border:1px solid var(--line);border-radius:22px;box-shadow:none}
+.frame-ambient-glow{display:none!important}
+.frame-glass{background:transparent;padding:56px 20px 68px}
+.artifact-photo{filter:drop-shadow(0 14px 24px rgba(31,36,48,.16))}
+.showcase-badge-strip{background:rgba(255,255,255,.9);border-bottom:1px solid var(--line);backdrop-filter:blur(6px)}
+.showcase-qr-card{background:#fff;border:1px solid var(--line);border-radius:16px;color:var(--text)}
+.qr-copy b{color:var(--text)}
+.qr-copy span,.qr-copy small{color:var(--muted)}
+.showcase-scan-link{background:transparent;color:var(--text);border:1.5px solid var(--text);border-radius:99px;text-decoration:none}
+.showcase-scan-link:hover{background:var(--text);color:#fff}
+
+.viewport-mode-switcher{background:var(--surface2);border:1px solid var(--line);border-radius:99px;padding:4px}
+.mode-tab-btn{background:transparent;color:var(--muted);border:0;border-radius:99px}
+.mode-tab-btn:hover{color:var(--text);background:rgba(255,255,255,.6)}
+.mode-tab-btn.active{background:var(--text);color:#fff;box-shadow:none}
+.badge-new-glow{background:var(--cobalt);color:#fff;box-shadow:none}
+
+.lighting-controls,.showcase-interactive-bar{background:rgba(255,255,255,.92);border:1px solid var(--line);border-radius:99px;backdrop-filter:blur(8px);box-shadow:0 8px 22px -14px rgba(31,36,48,.2)}
+.light-pill,.museum-passport .tool-btn{background:transparent;color:var(--text);border:1px solid transparent;border-radius:99px}
+.light-pill:hover,.museum-passport .tool-btn:hover{background:var(--surface);color:var(--text)}
+.light-pill.active,.museum-passport .tool-btn.zoom-btn.active{background:var(--text);color:#fff;border-color:var(--text)}
+
+.three-hint-overlay{background:rgba(255,255,255,.9);color:var(--text);border:1px solid var(--line);backdrop-filter:blur(6px)}
+.three-inspection-panel{background:#fff;border:1px solid var(--line);border-radius:16px;color:var(--text)}
+.mat-btn,.three-action-btn{background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:99px}
+.mat-btn:hover,.three-action-btn:hover{border-color:var(--text);background:var(--surface2)}
+.mat-btn.active,.three-action-btn.active{background:var(--text);color:#fff;border-color:var(--text)}
+
+.dossier-section{background:#fff;border:1px solid var(--line);border-radius:20px;box-shadow:none;color:var(--text)}
+.dossier-section::before{display:none!important}
+.section-title-wrap h3{font-family:var(--font-serif);font-size:24px;font-weight:500;color:var(--text)}
+.artifact-title{font-family:var(--font-serif);font-size:clamp(32px,4.6vw,52px);font-weight:400;line-height:1.02;letter-spacing:-.02em;color:var(--text);text-wrap:balance}
+.brand-tag{background:var(--surface);color:var(--text);border:1px solid var(--line)}
+.year-tag{background:var(--surface2);color:var(--text);border:1px solid var(--line);font-variant-numeric:tabular-nums}
+.chip-rarity{background:var(--gold-bg);color:var(--gold);border-color:var(--gold-line)}
+.provenance-text{color:var(--text);line-height:1.65}
+.spec-card{background:var(--surface);border:1px solid var(--line);border-radius:14px}
+.spec-card .spec-label,.spec-label{color:var(--muted)}
+.spec-value{color:var(--text);font-weight:500}
+
+.location-chain{background:var(--surface);border:1px solid var(--line);border-radius:14px}
+.step-lbl{color:var(--muted)}
+.step-val{color:var(--text);font-weight:600}
+.loc-detail{background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.loc-detail.focus-detail{background:var(--gold-bg);border-color:var(--gold-line)}
+.loc-lbl{color:var(--muted)}
+.loc-val{color:var(--text)}
+.val-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;font-variant-numeric:tabular-nums}
+.val-card .val-label{color:var(--muted)}
+.val-card .val-value{color:var(--text)}
+
+.audio-guide-player{background:var(--surface);border:1px solid var(--line);border-radius:16px;color:var(--text)}
+.audio-meta strong{color:var(--text)}
+.audio-meta span,.audio-meta small{color:var(--muted)}
+.speed-toggle-btn{background:#fff;color:var(--text);border:1px solid var(--line);border-radius:99px}
+.speed-toggle-btn:hover{border-color:var(--text)}
+.radar-toggle-btn{background:transparent;color:var(--text);border:1.5px solid var(--text);border-radius:99px}
+.radar-toggle-btn:hover{background:var(--text);color:#fff}
+
+.mini-floorplan-banner{background:var(--surface);border:1px solid var(--line);border-radius:16px;color:var(--text)}
+.floorplan-radar-visual{background:#fff;border:1px solid var(--line);border-radius:12px}
+.radar-cell{background:var(--surface);border:1px solid var(--line)}
+.radar-cell.focus-cell{background:var(--gold-bg);border-color:var(--gold)}
+.floorplan-text strong{color:var(--text)}
+.floorplan-text span,.floorplan-text small{color:var(--muted)}
+
+/* План этажа / модалка локации (перекрывает !important в style.css:895-1062) */
+.floorplan-modalbox{background:#fff!important;color:var(--text)!important;border:1px solid var(--line)!important;border-radius:22px!important;box-shadow:var(--shadow-modal)!important}
+.floorplan-modalbox h2,.floorplan-modalbox h3{font-family:var(--font-serif);font-size:28px;color:var(--text)}
+.city-selector-tabs{background:var(--surface);border:1px solid var(--line);border-radius:99px;padding:4px}
+.city-tab-btn{background:transparent;color:var(--muted);border:0;border-radius:99px}
+.city-tab-btn:hover{color:var(--text)}
+.city-tab-btn.active{background:var(--text);color:#fff}
+.blueprint-container{background:var(--surface)!important;border:1px solid var(--line)!important;border-radius:16px!important}
+.hall-zone{background:#fff;border:1px solid var(--line);color:var(--text)}
+.hall-zone:hover{border-color:var(--text)}
+.hall-zone.active-zone{background:var(--gold-bg)!important;border:1.5px solid var(--gold)!important;box-shadow:none!important}
+.beacon-center-text{color:var(--text)}
+.blueprint-summary-card{background:var(--surface)!important;border:1px solid var(--line)!important;border-radius:14px!important}
+.address-label{color:var(--gold)!important}
+.address-val{color:var(--text)!important}
+
+.similar-exhibits-section h2,.similar-exhibits-section h3{font-family:var(--font-serif);color:var(--text)}
+
+/* Старый паспортный контейнер (fallback) */
+.passport{background:#fff;border:1px solid var(--line);box-shadow:none;color:var(--text)}
+.passphoto{background:var(--surface);border-color:var(--line);box-shadow:none}
+.photo-placeholder{color:var(--muted)}
+.passbody>.eyebrow,.passbody>.eyebrow span{color:var(--muted)}
+.location-card{background:var(--surface);border-color:var(--line)}
+.specs>div{background:var(--surface);border-color:var(--line)}
+.specs small{color:var(--muted)}
+
+/* ==========================================================================
+   СКАНЕР (/scan) — базовые контейнеры из style.css
+   ========================================================================== */
+.scanner{background:#fff;border:1px solid var(--line);border-radius:22px;box-shadow:none;color:var(--text)}
+.status{color:var(--text)}
+.curator-meta-badge{background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:99px}
+.frame{border-color:var(--line);background:#151822}
+.frame span{color:rgba(255,255,255,.55)}
+.frame small{color:rgba(255,255,255,.78)}
+
+/* ==========================================================================
+   ПАНЕЛЬ ХРАНИТЕЛЯ — перекрытие !important из style.css:3652-3679
+   ========================================================================== */
+.fields{background:var(--surface)!important;border:1px solid var(--line)!important;color:var(--text)!important;border-radius:16px}
+.fields label{color:var(--muted)!important}
+.fields input,.fields textarea,.fields select{background:#fff!important;border:1px solid var(--line)!important;color:var(--text)!important;border-radius:10px}
+.fields input:focus,.fields textarea:focus,.fields select:focus{border-color:var(--text)!important;outline:none}
+.upload{background:var(--surface);border:1.5px dashed var(--line);color:var(--text);border-radius:14px}
+.upload:hover{border-color:var(--text);background:var(--surface2)}
+.uploadbox{background:#fff;border:1px solid var(--line);border-radius:20px;color:var(--text)}
+.uploadbox h2{font-family:var(--font-serif);font-size:28px;color:var(--text)}
+.edit{background:#fff;border:1px solid var(--line);border-radius:16px;color:var(--text)}
+.edit summary{color:var(--text)}
+
+/* ==========================================================================
+   УНИВЕРСАЛЬНАЯ АДАПТИВНОСТЬ ПОД ЛЮБОЙ ЭКРАН (320px — 4K)
+   Перекрывает жёсткие мобильные !important-правила устаревшего style.css
+   ========================================================================== */
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;overflow-x:clip!important}
+body{margin:0!important;padding:0!important;width:100%!important;max-width:100%!important;overflow-x:clip!important;background:var(--bg)!important;background-image:none!important}
+.shell{width:100%!important;max-width:1080px!important;margin:0 auto!important;padding:0 clamp(14px,3vw,25px) calc(104px + env(safe-area-inset-bottom,0px))!important;overflow-x:visible!important;box-sizing:border-box!important}
+main,.page,.admin-shell,.catalog-page,.passport-container,.scan-page,.rooms-admin-container,.passport-showcase,.passport-dossier,.dossier-section,.expo-row>*{min-width:0;max-width:100%}
+.admin-shell{width:100%;max-width:1180px;overflow-x:visible!important}
+h1,h2,h3,h4{overflow-wrap:break-word}
+.eyebrow,.page .eyebrow{overflow-wrap:break-word}
+.page h1,.login h1,.empty h1{font-size:clamp(26px,7.2vw,56px)}
+.about h2{font-size:clamp(26px,6.8vw,68px)}
+.expo-title{font-size:clamp(24px,6.6vw,60px)}
+.artifact-title{font-size:clamp(26px,7vw,52px)}
+.section-heading,.sf-links,.expo-side,.expo-actions,.audio-guide-player,.mini-floorplan-banner,.showcase-qr-card,.showcase-badge-strip{flex-wrap:wrap}
+.sf-links{gap:12px 22px}
+.rail{-webkit-overflow-scrolling:touch}
+.search-live-suggestions{left:0;right:0;max-width:100%;box-sizing:border-box}
+.filter-input-wrap input,.expo-form input:not([type=checkbox]):not([type=file]){width:100%;min-width:0;box-sizing:border-box}
+.expo-form{max-width:100%;box-sizing:border-box}
+.lighting-controls,.showcase-interactive-bar{max-width:calc(100% - 16px);scrollbar-width:none}
+.lighting-controls::-webkit-scrollbar,.showcase-interactive-bar::-webkit-scrollbar{display:none}
+.viewport-mode-switcher{max-width:100%}
+.modal{padding:12px!important;box-sizing:border-box;overflow-y:auto}
+.modalbox{width:min(620px,100%)!important;max-width:100%!important;box-sizing:border-box!important}
+#tourModal .modalbox{width:min(500px,100%)!important}
+.brand-glass-card.room-map-card,.brand-glass-card.room-specimen-card,.brand-glass-card.loaned-toys-map-strip,header.brand-glass-card,.selected-room-fullscreen-view .brand-glass-card{height:auto!important;min-height:0!important}
+
+@media(max-width:768px){
+  .shell{padding:0 clamp(12px,3.2vw,18px) calc(96px + env(safe-area-inset-bottom,0px))!important;max-width:100%!important;overflow-x:visible!important}
+  .rail-wrap{margin:0 calc(-1*clamp(12px,3.2vw,18px))}
+  .rail{padding:26px clamp(12px,3.2vw,18px) 44px;gap:18px}
+  .rcard{flex:0 0 clamp(220px,72vw,310px)}
+  .rcard .cap{padding:14px 16px}
+  .rcard .cap strong{font-size:clamp(20px,5.2vw,26px)}
+  .admin-shell{padding:14px 12px calc(96px + env(safe-area-inset-bottom,0px))!important}
+  .nav{background:rgba(255,255,255,.95)!important;border-top:1px solid var(--line)!important;box-shadow:0 -8px 24px -18px rgba(31,36,48,.18)!important;gap:0!important;justify-content:space-around!important;padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px))!important;width:100%!important;max-width:100%!important;left:0!important;right:0!important}
+  .nav a{flex:1 1 0!important;max-width:none!important;min-width:0!important;padding:4px 2px!important;color:var(--muted)!important}
+  .nav a.active{color:var(--cobalt)!important}
+  .nav a small{font-size:clamp(9px,2.6vw,11px)!important;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+  .home-header-manifest .quote-phrase{font-size:clamp(20px,5.4vw,30px)!important;line-height:1.28!important}
+  .home-header-manifest .quote-byline{font-size:11px!important;margin-top:12px!important}
+  .search-bar-ref input,.filter-input-wrap input{font-size:15px!important}
+  .visit{padding-top:44px}.visit-grid{grid-template-columns:1fr;gap:22px}
+  .expo{padding-top:28px}.expo-row{grid-template-columns:1fr;gap:10px;padding:20px 0}.expo-row:hover{padding-left:0}.expo-tag{justify-self:start}.expo-side{justify-content:flex-start;gap:12px}.expo-photo{width:104px}
+  .site-foot{grid-template-columns:1fr;gap:16px;text-align:left;margin-top:48px}
+  .site-foot-inner{margin-top:44px;padding-top:22px}
+  .sf-where{text-align:left}.sf-brand small{max-width:none}
+  .page{padding:18px 0 12px}
+  .page-header-editorial{flex-direction:column;align-items:flex-start;gap:14px;padding-bottom:16px;margin-bottom:18px}
+  .page-header-meta{text-align:left}
+  .editorial-empty-card,.login{padding:28px 18px}
+  button.primary,button.secondary,a.primary,a.secondary{font-size:13.5px!important;padding:10px 18px!important;min-height:42px!important}
+  .manual-filter-matrix{padding:16px 14px!important;border-radius:18px!important}
+  .filter-main-search-row{flex-direction:column!important;align-items:stretch!important;gap:8px!important}
+  .filter-input-wrap{width:100%!important;height:auto!important;min-height:46px!important;padding:0 12px!important;border-radius:99px!important}
+  .filter-submit-btn{width:100%!important;min-height:44px!important;padding:10px 18px!important;font-size:14px!important}
+  .collection-filter-dropdowns-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
+  .catalog-page .museum-summary-stats-widget:not(.stats-k){padding:12px 14px!important}
+  .catalog-page .stat-pill-divider{display:none!important}
+  .catalog-page .stat-pills-group{gap:12px 18px!important}
+  .catalog-page .stat-pill-value{font-size:24px!important}
+  .catalog-page .stat-pill-label{font-size:11px!important}
+  .catalog-pagination{flex-wrap:wrap!important;justify-content:center!important;gap:6px!important}
+  .page-nav-btn,.page-current-number{min-width:36px;min-height:36px;padding:5px 10px;font-size:12px}
+  .card-title{font-size:20px}
+  .brand-glass-card.room-map-card{padding:18px 16px!important}
+  .brand-glass-card.room-specimen-card{padding:14px!important}
+  .brand-glass-card.loaned-toys-map-strip{padding:18px 14px!important}
+  header.brand-glass-card{padding:20px 16px!important}
+  .rooms-map-grid,.room-specimens-grid{grid-template-columns:1fr!important;gap:14px!important}
+  .map-filters-strip{display:flex!important;flex-wrap:wrap!important;gap:6px!important}
+  .map-filter-btn{padding:7px 13px!important;font-size:12px!important;min-height:36px!important}
+  .room-detail-top-row>div,.room-detail-top-row>div>div{max-width:100%;min-width:0}
+  .room-detail-top-row select{max-width:100%;min-width:0}
+  .fields{grid-template-columns:1fr!important;padding:14px 12px!important}
+  .frame-glass{min-height:260px!important;max-height:400px!important;padding:50px 14px 58px!important}
+  .showcase-interactive-bar{bottom:48px!important;max-width:calc(100% - 16px)!important}
+  .lighting-controls{top:8px!important;left:8px!important;right:8px!important;width:auto!important;justify-content:flex-start}
+  .passport-header-nav{gap:10px!important;margin-bottom:16px!important;padding-bottom:12px!important}
+  .action-btn{font-size:12px!important;padding:7px 12px!important;white-space:normal!important}
+  .showcase-badge-strip{padding:10px 12px!important;gap:6px!important}
+  .mini-floorplan-banner{flex-direction:column;align-items:stretch;gap:12px}
+  .blueprint-container{overflow-x:auto!important;-webkit-overflow-scrolling:touch}
+  .valuation-grid,.val-grid{grid-template-columns:1fr!important}
+  .museum-qr-dialog{max-width:calc(100vw - 24px)!important}
+  .price-stats-banner{padding:16px 14px!important}
+}
+
+@media(max-width:520px){
+  .expo-dates{grid-template-columns:1fr}
+  .expo-form{padding:20px 16px}
+  .about-steps li{grid-template-columns:1fr;gap:4px}
+  .modalbox,#tourModal .modalbox{padding:20px 16px!important;border-radius:18px!important}
+  .scanner{padding:14px 12px!important;border-radius:18px!important}
+  .uploadbox{padding:16px 14px!important}
+  .curator-meta-badge{white-space:normal!important;text-align:left}
+  .collection-filter-dropdowns-grid{grid-template-columns:1fr!important}
+}
+
+@media(max-width:440px){
+  .specs-grid,.location-details-grid,.specs{grid-template-columns:1fr!important}
+  .viewport-mode-switcher{flex-wrap:wrap!important;border-radius:16px!important}
+  .mode-tab-btn{font-size:12px!important;padding:8px 10px!important}
+  .museum-qr-actions{grid-template-columns:1fr!important}
+  .museum-qr-url-row{flex-direction:column!important}
+  .museum-qr-dialog{padding:18px 14px!important;max-width:calc(100vw - 20px)!important}
+  .grid{grid-template-columns:1fr!important}
+}
+

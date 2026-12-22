@@ -1,0 +1,591 @@
+{% for toy in toys %}
+<form
+  class="admin-card"
+  id="toy-card-{{ toy.id }}"
+  action="/admin/toy/{{ toy.id }}/save"
+  method="post"
+  enctype="multipart/form-data"
+  data-toy-form
+  data-toy-id="{{ toy.id }}"
+  data-toy-inv="{{ (toy.inventory_number or '')|lower }}"
+  data-toy-name="{{ (toy.name or '')|lower }}"
+  data-toy-brand="{{ (toy.brand or '')|lower }}"
+  data-toy-series="{{ (toy.series or '')|lower }}"
+  data-toy-hall="{{ (toy.hall or toy.location or '')|lower }}"
+  data-toy-box="{% if toy.has_box == true %}yes{% elif toy.has_box == false %}no{% else %}unknown{% endif %}"
+  data-toy-loan="{% if toy.is_on_loan %}loaned{% else %}present{% endif %}"
+  data-toy-dup="{% if toy.has_duplicates %}1{% else %}0{% endif %}"
+  data-toy-year="{{ toy.release_year or 0 }}"
+>
+
+  <div class="admin-card-title">
+    <div>
+      <span class="pill">
+        {{ toy.inventory_number or 'INV —' }}
+      </span>
+      {% if toy.has_duplicates %}
+      <span class="pill" style="background:var(--lilac-bg); color:var(--lilac); border:1px solid var(--lilac-line); margin-left:6px;">
+        Дубликаты: {{ toy.duplicates_count }} экз. модели
+      </span>
+      {% else %}
+      <span class="pill" style="opacity:0.75; margin-left:6px;">Единственный экземпляр</span>
+      {% endif %}
+
+      <h3 style="margin: 6px 0 0; word-break: break-word; font-family: var(--font-serif); font-weight: 500; color: var(--text);">{{ toy.name or 'Новый экспонат' }}</h3>
+    </div>
+    <div class="admin-card-top-actions">
+      <button
+        type="button"
+        onclick="if (typeof activeEditingToyId !== 'undefined' && activeEditingToyId) { closeAdminEditModal(); } else { setAdminViewMode('list'); }"
+        class="admin-btn"
+        style="background:var(--surface); border:1px solid var(--line); color:var(--text); cursor:pointer;"
+        title="Свернуть и вернуться в компактный реестр"
+      >
+        <span>▲</span> <span>В реестр</span>
+      </button>
+      <button
+        type="button"
+        class="admin-btn"
+        onclick="openCatalogQRModal(event, '{{ toy.id }}', '{{ (toy.inventory_number or '')|escape }}', '{{ (toy.name or '')|escape }}', '{{ (toy.brand or '')|escape }}')"
+        style="background:var(--mint-bg); border:1px solid var(--mint-line); color:var(--mint); font-weight:700; cursor:pointer;"
+        title="Сгенерировать QR-код экспоната"
+      >
+        <span>📱</span> <span>QR-код</span>
+      </button>
+      <a href="/toy/{{ toy.id }}/label" target="_blank" class="admin-btn" style="background:var(--gold-bg); border:1px solid var(--gold-line); color:var(--gold); text-decoration:none; font-weight:700;" title="Открыть музейную печатную этикетку с QR-кодом">
+        <span>🏷️</span> <span>QR-этикетка</span>
+      </a>
+      <a href="/toy/{{ toy.id }}" target="_blank" class="admin-btn" style="text-decoration:none; background:var(--surface); border:1px solid var(--line); color:var(--text);" title="Открыть паспорт экспоната">
+        <span>🏛️</span> <span>Паспорт ↗</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- ФОТОАРХИВ ЭКСПОНАТА (МНОЖЕСТВЕННЫЕ ФОТО) -->
+  <div style="background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin: 10px 0;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+      <strong style="color:var(--text); font-size:12px; display:flex; align-items:center; gap:6px;">
+        <span>📷</span> Фотоархив экспоната ({% if toy.photos and toy.photos.length %}{{ toy.photos.length }}{% elif toy.image_path %}1{% else %}0{% endif %})
+      </strong>
+    </div>
+
+    {% set allToyPhotos = toy.photos if (toy.photos and toy.photos.length) else ([toy.image_path] if toy.image_path else []) %}
+    {% if allToyPhotos and allToyPhotos.length %}
+    <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(110px, 1fr)); gap:10px; margin-bottom:12px;">
+      {% for p in allToyPhotos %}
+      <div style="position:relative; background:#FFFFFF; border-radius:8px; overflow:hidden; border:1px solid {% if loop.first or p == toy.image_path %}var(--mint){% else %}var(--line){% endif %}; aspect-ratio:1; display:flex; align-items:center; justify-content:center;">
+        <img
+          src="{{ url_for('photo', filename=p) }}?v={{ now() }}"
+          alt="Фото {{ loop.index }}"
+          style="width:100%; height:100%; object-fit:cover; display:block;"
+          loading="lazy"
+        >
+        {% if loop.first or p == toy.image_path %}
+        <span style="position:absolute; top:4px; left:4px; background:var(--mint); color:#FFFFFF; font-size:9px; font-weight:700; padding:1px 5px; border-radius:4px;">
+          ★ Главное
+        </span>
+        {% endif %}
+        <button
+          type="submit"
+          formaction="/admin/toy/{{ toy.id }}/photo/delete"
+          formmethod="post"
+          name="photo"
+          value="{{ p }}"
+          formnovalidate
+          onclick="return confirm('Удалить эту фотографию экспоната?');"
+          style="position:absolute; top:4px; right:4px; background:rgba(179,38,30,0.92); color:#FFFFFF; border:none; width:22px; height:22px; border-radius:50%; font-size:11px; cursor:pointer; display:flex; align-items:center; justify-content:center; box-shadow:0 2px 4px rgba(31,36,48,0.28);"
+          title="Удалить фото"
+        >✕</button>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty" style="padding:14px 0;">Нет фотографий</div>
+    {% endif %}
+
+    <div style="display:flex; flex-direction:column; gap:8px;">
+      <label style="margin:0; font-size:11px; color:var(--text);">
+        <b style="color:var(--mint);">＋ Добавить фотографии экспоната (можно выбрать сразу несколько):</b>
+        <input type="file" name="photos" accept="image/*" multiple style="margin-top:4px; font-size:12px; width:100%;">
+      </label>
+      <label style="margin:0; font-size:10px; color:var(--muted);">
+        Или заменить главное фото обложки:
+        <input type="file" name="photo" accept="image/*" style="margin-top:2px; font-size:11px; width:100%;">
+      </label>
+    </div>
+  </div>
+
+  <!-- БЛОК 3D-МОДЕЛИ (.GLB / .GLTF / .GBL) -->
+  <div style="background: var(--mint-bg); border: 1.5px solid var(--mint-line); border-radius: 12px; padding: 12px; margin: 10px 0;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+      <strong style="color:var(--mint); font-size:12px; display:flex; align-items:center; gap:6px;">
+        <span>◈</span> 3D-модель экспоната (.glb / .gltf / .gbl)
+      </strong>
+      {% if toy.model_3d_url %}
+      <span style="background:#FFFFFF; border:1px solid var(--mint-line); color:var(--mint); font-size:10px; padding:2px 8px; border-radius:10px; font-weight:700;">
+        ✓ 3D-файл загружен
+      </span>
+      {% else %}
+      <span style="font-size:10px; color:var(--muted);">Модель не загружена</span>
+      {% endif %}
+    </div>
+
+    <p style="font-size:11px; color:var(--muted); margin:0 0 8px; line-height:1.4;">
+      Файл 3D-модели для интерактивного 360° осмотра в паспорте экспоната. Поддерживаются форматы <b style="color:var(--text);">.glb</b>, <b style="color:var(--text);">.gltf</b>, <b style="color:var(--text);">.gbl</b>.
+    </p>
+
+    {% if toy.model_3d_url %}
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; background:#FFFFFF; border:1px solid var(--line); padding:8px 10px; border-radius:8px; margin-bottom:8px;">
+      <div style="min-width:0; overflow:hidden;">
+        <small style="color:var(--muted); display:block; font-size:9.5px;">ПРИКРЕПЛЕННЫЙ ФАЙЛ:</small>
+        <span style="font-size:11px; color:var(--text); word-break:break-all; font-family:monospace;">/photos/{{ toy.model_3d_url if not toy.model_3d_url.startswith('/') else toy.model_3d_url }}</span>
+      </div>
+      <a href="/photos/{{ toy.model_3d_url if not toy.model_3d_url.startswith('/') else toy.model_3d_url }}" target="_blank" download style="color:var(--gold); font-size:11px; text-decoration:none; white-space:nowrap; border:1px solid var(--gold-line); background:var(--gold-bg); padding:3px 8px; border-radius:6px;">Скачать ↗</a>
+    </div>
+    <label style="display:flex; align-items:center; gap:6px; font-size:11px; color:var(--danger); cursor:pointer; margin:4px 0 8px;">
+      <input type="checkbox" name="delete_model_3d" value="true" style="width:auto; margin:0;">
+      Удалить прикрепленную 3D-модель
+    </label>
+    {% endif %}
+
+    <label style="margin:6px 0;">
+      <b style="color:var(--text);">Загрузить 3D-файл с компьютера (.glb / .gltf / .gbl):</b>
+      <input
+        type="file"
+        name="model_3d_file"
+        accept=".glb,.gltf,.gbl,model/gltf-binary,model/gltf+json"
+        style="margin-top:4px;"
+      >
+    </label>
+
+    <label style="margin:6px 0;">
+      <b style="color:var(--text);">Или указать имя файла / ссылку:</b>
+      <input
+        name="model_3d_url"
+        value="{{ toy.model_3d_url or '' }}"
+        placeholder="PM-TOY-00001/model.glb или https://..."
+        style="margin-top:4px;"
+      >
+    </label>
+  </div>
+
+  <div style="background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin: 10px 0;">
+    <label style="margin: 0;">
+      Идентификатор модели (ID модели):
+      <input
+        name="model_id"
+        value="{{ toy.model_id or '' }}"
+        placeholder="model_1"
+        style="margin-top: 4px;"
+      >
+    </label>
+    <small style="font-size: 11px; color: var(--muted); display: block; margin-top: 4px;">
+      Экземпляры с одинаковым ID модели автоматически объединяются в карточке (учёт дубликатов).
+    </small>
+  </div>
+
+  <label>
+    Инвентарный номер
+    <input
+      name="inventory_number"
+      value="{{ toy.inventory_number or '' }}"
+    >
+  </label>
+
+  <label>
+    Название игрушки
+    <input
+      name="name"
+      value="{{ toy.name or '' }}"
+    >
+  </label>
+
+  <label>
+    Бренд / производитель
+    <input
+      name="brand"
+      value="{{ toy.brand or '' }}"
+    >
+  </label>
+
+  <label>
+    Серия / коллекция
+    <input
+      name="series"
+      value="{{ toy.series or '' }}"
+    >
+  </label>
+
+  <label>
+    Автор / дизайнер
+    <input
+      name="author"
+      value="{{ toy.author or '' }}"
+    >
+  </label>
+
+  <label>
+    Размер / высота
+    <input
+      name="height"
+      value="{{ toy.height or '' }}"
+    >
+  </label>
+
+  <details>
+    <summary>Дополнительные характеристики</summary>
+
+    <div class="details-grid">
+
+      <label>
+        Редкость
+        <input
+          name="rarity"
+          value="{{ toy.rarity or '' }}"
+        >
+      </label>
+
+      <label>
+        Год выпуска
+        <input
+          name="release_year"
+          type="number"
+          min="1800"
+          max="2200"
+          step="1"
+          value="{{ toy.release_year or '' }}"
+        >
+      </label>
+
+      <label>
+        Материал
+        <input
+          name="material"
+          value="{{ toy.material or '' }}"
+        >
+      </label>
+
+      <label>
+        Страна производства
+        <input
+          name="production_country"
+          value="{{ toy.production_country or '' }}"
+        >
+      </label>
+
+      <label>
+        Состояние
+        <input
+          name="condition"
+          value="{{ toy.condition or '' }}"
+        >
+      </label>
+
+      <label>
+        Рыночная цена
+        <input
+          name="market_price"
+          type="number"
+          min="0"
+          step="0.01"
+          value="{{ toy.market_price if toy.market_price is not none else '' }}"
+        >
+      </label>
+
+      <label>
+        Цена покупки
+        <input
+          name="purchase_price"
+          type="number"
+          min="0"
+          step="0.01"
+          value="{{ toy.purchase_price if toy.purchase_price is not none else '' }}"
+        >
+      </label>
+
+      <label>
+        Валюта
+        <input
+          name="currency"
+          value="{{ toy.currency or 'USD' }}"
+        >
+      </label>
+
+    </div>
+  </details>
+
+  <details>
+    <summary>Местоположение в музее</summary>
+
+    <div class="details-grid">
+
+      <label>
+        Страна хранения
+        <input name="country" value="{{ toy.country or '' }}">
+      </label>
+
+      <label>
+        Город
+        <input name="city" value="{{ toy.city or '' }}">
+      </label>
+
+      <label>
+        Музей
+        <input name="museum" value="{{ toy.museum or '' }}">
+      </label>
+
+      <label>
+        Локация / Корпус
+        <input name="building" list="locationsList" value="{{ toy.building or 'Thailand, Phuket' }}" placeholder="Thailand, Phuket / Россия, Москва / Россия, Санкт-Петербург">
+      </label>
+
+      <label>
+        Зал / Комната
+        <input name="hall" list="roomsList" value="{{ toy.hall or '' }}" placeholder="Выберите или введите зал">
+      </label>
+
+      <label>
+        Стеллаж
+        <input name="rack" value="{{ toy.rack or '' }}">
+      </label>
+
+      <label>
+        Витрина
+        <input name="display_case" value="{{ toy.display_case or '' }}">
+      </label>
+
+      <label>
+        Полка
+        <input name="shelf" value="{{ toy.shelf or '' }}">
+      </label>
+
+      <label>
+        Место / ячейка
+        <input name="slot" value="{{ toy.slot or '' }}">
+      </label>
+
+    </div>
+  </details>
+
+  <!-- ЧАСТЬ C: Временный вывоз экспоната -->
+  <details {% if toy.is_on_loan %}open{% endif %} class="loan-details-block" style="border: 1px solid {% if toy.is_on_loan %}var(--danger-line){% else %}var(--line){% endif %}; background: {% if toy.is_on_loan %}var(--danger-bg){% else %}var(--surface){% endif %}; border-radius: 14px; padding: 12px; margin: 12px 0;">
+    <summary style="cursor: pointer; font-weight: 600; color: {% if toy.is_on_loan %}var(--danger){% else %}var(--gold){% endif %};">
+      ✈ Временный вывоз экспоната {% if toy.is_on_loan %}(ВЫВЕЗЕН){% endif %}
+    </summary>
+
+    <input type="hidden" name="is_on_loan_present" value="1">
+    <div style="margin-top: 10px;">
+      <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; margin-bottom: 12px;">
+        <input type="checkbox" name="is_on_loan" value="true" {% if toy.is_on_loan %}checked{% endif %} style="width: auto; margin: 0;">
+        <strong style="color: var(--text);">Галочка: Экспонат временно вывезен из музея</strong>
+      </label>
+
+      <div class="details-grid">
+        <label>
+          Куда вывезен (город, институция, выставка)
+          <input name="loan_destination" value="{{ toy.loan_destination or '' }}" placeholder="Например: Музей современного искусства, СПб">
+        </label>
+
+        <label>
+          Причина вывоза / проект
+          <input name="loan_reason" value="{{ toy.loan_reason or '' }}" placeholder="Например: Временная экспозиция «Арт-винил»">
+        </label>
+
+        <label>
+          Дата вывоза
+          <input type="date" name="loan_date_out" value="{{ toy.loan_date_out or '' }}">
+        </label>
+
+        <label>
+          Планируемая дата возврата
+          <input type="date" name="loan_expected_return_date" value="{{ toy.loan_expected_return_date or '' }}">
+        </label>
+
+        <label>
+          Ответственный хранитель
+          <input name="loan_responsible_person" value="{{ toy.loan_responsible_person or '' }}" placeholder="Имя куратора">
+        </label>
+      </div>
+      <p style="font-size: 11px; color: var(--muted); margin-top: 8px;">
+        * При включении галочки базовое место хранения сохраняется, статус меняется на «Временно вывезен», а запись вносится в историю перемещений.
+      </p>
+    </div>
+  </details>
+
+  <!-- Учёт оригинальной упаковки (Задание 5) -->
+  <details class="packaging-details-block" style="border: 1px solid var(--line); background: var(--surface); border-radius: 14px; padding: 12px; margin: 12px 0;">
+    <summary style="cursor: pointer; font-weight: 600; color: var(--gold);">
+      📦 Учёт оригинальной упаковки (Рег. номер: {{ toy.inventory_number }})
+    </summary>
+
+    <input type="hidden" name="has_box_present" value="1">
+    <div style="margin-top: 10px;">
+      <p style="font-size: 11px; color: var(--muted); margin-bottom: 8px;">
+        * Игрушка и её упаковка используют один регистрационный номер (<b style="color:var(--text);">{{ toy.inventory_number }}</b>). Упаковка имеет отдельные сведения о состоянии, описании и месте хранения.
+      </p>
+
+      <div style="margin: 10px 0; background: #FFFFFF; border: 1px solid var(--line); padding: 8px 12px; border-radius: 8px;">
+        <span style="font-size: 12px; color: var(--text); display: block; margin-bottom: 6px; font-weight: 600;">Наличие оригинальной упаковки:</span>
+        <div style="display: flex; gap: 14px; flex-wrap: wrap;">
+          <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; margin: 0;">
+            <input type="radio" name="has_box_state" value="yes" {% if toy.has_box == true %}checked{% endif %} style="width: auto; margin: 0;">
+            <span style="color: var(--mint); font-weight: 600;">✓ Да (Сохранена)</span>
+          </label>
+          <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; margin: 0;">
+            <input type="radio" name="has_box_state" value="no" {% if toy.has_box == false %}checked{% endif %} style="width: auto; margin: 0;">
+            <span style="color: var(--danger); font-weight: 600;">✕ Нет (Отсутствует)</span>
+          </label>
+          <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; margin: 0;">
+            <input type="radio" name="has_box_state" value="unknown" {% if toy.has_box is none %}checked{% endif %} style="width: auto; margin: 0;">
+            <span style="color: var(--muted); font-weight: 600;">? Не установлено</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="details-grid">
+        <label>
+          Состояние упаковки
+          <input name="box_condition" value="{{ toy.box_condition or '' }}" placeholder="Запечатана (MISB) / Потертости на углах">
+        </label>
+
+        <label>
+          Физическое место хранения упаковки
+          <input name="box_storage_detail" value="{{ toy.box_storage_detail or '' }}" placeholder="Депозитарий Москва, Стеллаж BOX-1 / Архив коробок">
+        </label>
+      </div>
+
+      <label style="margin-top: 8px;">
+        Описание, маркировки, пломбы коробки
+        <input name="box_notes" value="{{ toy.box_notes or '' }}" placeholder="Голографическая пломба, наклейки, штрихкод">
+      </label>
+
+      <!-- Фотоархив упаковки -->
+      <div style="margin-top:12px; background:#FFFFFF; border:1px solid var(--line); border-radius:10px; padding:10px;">
+        <strong style="color:var(--mint); font-size:11.5px; display:block; margin-bottom:8px;">
+          📷 Фотографии оригинальной упаковки ({% if toy.box_photos and toy.box_photos.length %}{{ toy.box_photos.length }}{% else %}0{% endif %})
+        </strong>
+
+        {% if toy.box_photos and toy.box_photos.length %}
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+          {% for bp in toy.box_photos %}
+          <div style="position:relative; width:80px; height:80px; border-radius:8px; overflow:hidden; border:1px solid var(--line); background:var(--surface);">
+            <img src="{{ url_for('photo', filename=bp) }}" alt="Коробка {{ loop.index }}" style="width:100%; height:100%; object-fit:cover; display:block;">
+            <button
+              type="submit"
+              formaction="/admin/toy/{{ toy.id }}/box-photo/delete"
+              formmethod="post"
+              name="photo"
+              value="{{ bp }}"
+              formnovalidate
+              onclick="return confirm('Удалить эту фотографию упаковки?');"
+              style="position:absolute; top:3px; right:3px; background:rgba(179,38,30,0.92); color:#FFFFFF; border:none; width:20px; height:20px; border-radius:50%; font-size:10px; cursor:pointer; display:flex; align-items:center; justify-content:center; box-shadow:0 1px 3px rgba(31,36,48,0.28);"
+              title="Удалить фото упаковки"
+            >✕</button>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p style="font-size:11px; color:var(--muted); margin:0 0 8px;">Фотографии упаковки ещё не загружены.</p>
+        {% endif %}
+
+        <label style="margin:0; font-size:11px; color:var(--text);">
+          <b style="color:var(--text);">＋ Загрузить фото коробки / упаковки (можно выбрать сразу несколько):</b>
+          <input type="file" name="box_photos" accept="image/*" multiple style="margin-top:4px; font-size:11px; width:100%;">
+        </label>
+      </div>
+    </div>
+  </details>
+
+  <label>
+    Описание и история экспоната
+    <textarea name="description">{{ toy.description or '' }}</textarea>
+  </label>
+
+  <!-- Поиск информации через существующий серверный маршрут -->
+  <section class="research-panel" aria-label="Поиск информации">
+
+    <h4>Исследование игрушки</h4>
+
+    <p class="research-note">
+      Поиск использует фотографию экспоната и Google Search.
+      Найденные сведения нужно проверить перед сохранением.
+    </p>
+   
+    <div
+      class="research-indicator"
+      data-research-indicator
+      hidden
+      role="status"
+      aria-live="polite"
+      style="display: none; flex-direction: column; gap: 4px; padding: 10px 12px; background: var(--mint-bg); border-left: 3px solid var(--mint); border-radius: 8px; color: var(--mint); font-size: 13px; font-weight: 600; margin-bottom: 10px;"
+    >
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <span aria-hidden="true">✓</span>
+        <span>Найдена информация в интернете и поля заполнены</span>
+      </div>
+      <div
+        data-research-meta
+        style="display: none; font-size: 11.5px; font-weight: 500; color: var(--text); line-height: 1.4;"
+      ></div>
+    </div>
+
+    <p
+      class="research-status"
+      data-research-status
+      role="status"
+      aria-live="polite"
+    ></p>
+
+    <button
+      class="admin-btn"
+      type="button"
+      data-research-button
+      data-toy-id="{{ toy.id }}"
+      data-research-url="{{ url_for('research', toy_id=toy.id) }}"
+      onclick="handleAdminResearchClick(this, event)"
+      style="display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; background: var(--mint-bg); border: 1.5px solid var(--mint); color: var(--mint); border-radius: 99px; font-size: 13px; font-weight: 700; cursor: pointer; transition: all .2s ease;"
+    >
+      <span>🔍</span> <span>Поиск информации в интернете (AI)</span>
+    </button>
+  </section>
+
+  <div class="admin-actions">
+
+    <button class="admin-btn primary" type="submit" style="display:inline-flex; align-items:center; gap:6px; font-weight:700; padding:10px 20px; border-radius:99px; background:var(--text); color:#FFFFFF; border:1.5px solid var(--text);">
+      <span>💾</span> <span>Сохранить изменения</span>
+    </button>
+
+    <a
+      href="/toy/{{ toy.id }}/label"
+      target="_blank"
+      class="admin-btn"
+      style="background: var(--gold-bg); border: 1px solid var(--gold-line); color: var(--gold); text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding:10px 16px; border-radius:99px;"
+      title="Открыть и напечатать музейную этикетку с QR-кодом для витрины"
+    >
+      <span>🏷️</span> <span>Печать этикетки</span>
+    </a>
+
+    <button
+      class="admin-btn"
+      type="submit"
+      formaction="/admin/toy/{{ toy.id }}/duplicate"
+      formmethod="post"
+      style="background: var(--lilac-bg); border: 1px solid var(--lilac-line); color: var(--lilac); display:inline-flex; align-items:center; gap:6px; padding:10px 16px; border-radius:99px;"
+      title="Зарегистрировать второй/следующий физический экземпляр этой же модели"
+    >
+      <span>＋</span> <span>Зарегистрировать дубликат</span>
+    </button>
+
+    <button
+      class="admin-btn danger"
+      type="button"
+      onclick="confirmDeleteToy('{{ toy.id }}', '{{ (toy.name or '')|escape }}', '{{ (toy.inventory_number or '')|escape }}')"
+      style="display:inline-flex; align-items:center; gap:6px; padding:10px 18px; border-radius:99px; font-weight:700; background:var(--danger-bg); border:1px solid var(--danger-line); color:var(--danger); cursor:pointer;"
+    >
+      <span>🗑️</span> <span>Удалить экспонат</span>
+    </button>
+
+  </div>
+
+</form>
+{% endfor %}

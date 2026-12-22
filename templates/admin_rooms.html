@@ -1,0 +1,896 @@
+{% extends "base.html" %}
+{% block title %}Управление залами музея · Панель хранителя · ART TOYS MUSEUM{% endblock %}
+
+{% block content %}
+<style>
+/* СТИЛИ ДЛЯ АДАПТИВНОГО УПРАВЛЕНИЯ ЗАЛАМИ ФОНДА */
+.rooms-admin-container {
+  max-width: 1240px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 0 4px 60px;
+  box-sizing: border-box;
+}
+
+/* ВЕРХНЯЯ СТРОКА НАВИГАЦИИ */
+.rooms-top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 22px;
+}
+
+.rooms-nav-pills {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.rooms-nav-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  padding: 7px 16px;
+  border-radius: 99px;
+  transition: all 0.2s ease;
+  min-height: 36px;
+  box-sizing: border-box;
+}
+
+.rooms-nav-pill.active {
+  background: var(--text) !important;
+  color: #FFFFFF !important;
+  font-weight: 700 !important;
+  border: 1px solid var(--text) !important;
+}
+
+.rooms-nav-pill.inactive {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line);
+}
+
+.rooms-nav-pill.inactive:hover {
+  background: var(--surface2);
+  color: var(--text);
+}
+
+/* ВНУТРЕННИЕ ВКЛАДКИ РАЗДЕЛА ЗАЛОВ */
+.rooms-section-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+  padding: 4px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.rooms-tab-btn {
+  flex: 1 1 auto;
+  min-width: 140px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 10px;
+  border: none;
+  cursor: pointer;
+  background: transparent;
+  color: var(--muted);
+  transition: all 0.2s ease;
+  text-align: center;
+}
+
+.rooms-tab-btn:hover {
+  color: var(--text);
+  background: rgba(31, 36, 48, 0.05);
+}
+
+.rooms-tab-btn.active-tab {
+  background: var(--text);
+  color: #FFFFFF;
+  font-weight: 700;
+}
+
+/* ФИЛЬТРЫ ГОРОДОВ */
+.rooms-city-filters {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.rooms-city-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 99px;
+  background: #FFFFFF;
+  border: 1px solid var(--line);
+  color: var(--text);
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.rooms-city-btn:hover {
+  background: var(--surface2);
+  color: var(--text);
+}
+
+.rooms-city-btn.active-city {
+  background: var(--text);
+  border-color: var(--text);
+  color: #FFFFFF;
+  font-weight: 700;
+}
+
+/* СЕТКА ЗАЛОВ МУЗЕЯ */
+.rooms-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 18px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.admin-room-item {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 20px;
+  border-radius: 20px;
+  background: #FFFFFF;
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  overflow: hidden;
+  word-break: break-word;
+  transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.admin-room-item:hover {
+  border-color: var(--text);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-soft);
+}
+
+/* РАСКРЫВАЮЩИЙСЯ СПИСОК ЭКСПОНАТОВ В ЗАЛЕ */
+.room-toys-expander {
+  margin: 12px 0;
+  font-size: 12px;
+  background: var(--surface);
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  padding: 10px 12px;
+  box-sizing: border-box;
+}
+
+.room-toys-summary {
+  cursor: pointer;
+  color: var(--gold);
+  font-weight: 600;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  user-select: none;
+  font-size: 12px;
+}
+
+.room-toys-list {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 220px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.room-toy-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: #FFFFFF;
+  border: 1px solid var(--line);
+}
+
+.room-toy-row:hover {
+  background: var(--surface2);
+}
+
+.room-toy-thumb {
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
+/* КНОПКИ ДЕЙСТВИЙ ЗАЛА */
+.room-card-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.room-action-btn {
+  flex: 1 1 calc(50% - 4px);
+  min-width: 110px;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 7px 12px;
+  font-size: 11.5px;
+  font-weight: 600;
+  border-radius: 99px;
+  cursor: pointer;
+  text-decoration: none;
+  text-align: center;
+  box-sizing: border-box;
+  transition: all 0.18s ease;
+  white-space: nowrap;
+}
+
+.room-action-btn.edit-btn {
+  background: var(--text);
+  border: 1.5px solid var(--text);
+  color: #FFFFFF;
+}
+
+.room-action-btn.edit-btn:hover {
+  background: #2f3646;
+  border-color: #2f3646;
+  color: #FFFFFF;
+}
+
+.room-action-btn.assign-btn {
+  background: transparent;
+  border: 1.5px solid var(--text);
+  color: var(--text);
+}
+
+.room-action-btn.assign-btn:hover {
+  background: var(--text);
+  color: #FFFFFF;
+}
+
+.room-action-btn.delete-btn {
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-line);
+  color: var(--danger);
+  flex: 1 1 100%;
+}
+
+.room-action-btn.delete-btn:hover {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #FFFFFF;
+}
+
+.room-action-btn.disabled-btn {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  cursor: not-allowed;
+  flex: 1 1 100%;
+}
+
+/* ФОРМА СОЗДАНИЯ И ПЕРЕМЕЩЕНИЯ */
+.room-form-card {
+  padding: 24px;
+  border-radius: 20px;
+  margin-bottom: 30px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.room-form-card.highlighted {
+  border-color: var(--text);
+}
+
+.room-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 16px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.room-form-label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.room-form-input, .room-form-select, .room-form-textarea {
+  background: #FFFFFF;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 14px;
+  color: var(--text);
+  font-size: 13px;
+  width: 100%;
+  box-sizing: border-box;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.room-form-input:focus, .room-form-select:focus, .room-form-textarea:focus {
+  border-color: var(--text);
+}
+
+/* МОБИЛЬНАЯ АДАПТАЦИЯ (iPhone / Android) */
+@media (max-width: 640px) {
+  .rooms-cards-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .admin-room-item {
+    padding: 16px 14px;
+    border-radius: 16px;
+  }
+  .room-form-card {
+    padding: 16px 14px;
+    border-radius: 16px;
+  }
+  .rooms-section-tabs {
+    flex-direction: column;
+    gap: 4px;
+  }
+  .rooms-tab-btn {
+    width: 100%;
+    min-height: 42px;
+    font-size: 13px;
+  }
+  .rooms-city-filters {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+    width: 100%;
+  }
+  .rooms-city-btn {
+    justify-content: center;
+    padding: 8px 6px;
+    font-size: 11px;
+  }
+  .room-action-btn {
+    font-size: 11px;
+    padding: 8px 6px;
+  }
+}
+</style>
+
+<div class="page intake-page-ref rooms-admin-container">
+
+  <!-- Верхняя навигационная строка между разделами Хранителя -->
+  <div class="rooms-top-bar">
+    <div class="rooms-nav-pills">
+      <a class="rooms-nav-pill inactive" href="/admin">
+        <span>📦</span> Хранилище
+      </a>
+      <a class="rooms-nav-pill active" href="/admin/rooms">
+        <span>🏛</span> Залы
+      </a>
+      <a class="rooms-nav-pill inactive" href="/admin/wishlist">
+        <span>🛍</span> Закупки
+      </a>
+    </div>
+
+    <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+      <span style="background: var(--mint-bg); border: 1px solid var(--mint-line); color: var(--mint); font-size: 11px; font-weight: 600; padding: 5px 12px; border-radius: 99px; display: inline-flex; align-items: center; gap: 6px;">
+        <span style="width: 7px; height: 7px; background: var(--mint); border-radius: 50%;"></span>
+        🔐 Доступ хранителя
+      </span>
+      <a href="/map" class="admin-btn" style="background: #FFFFFF; border: 1px solid var(--line); color: var(--text); font-size: 11px; font-weight: 600; padding: 6px 14px; text-decoration: none; border-radius: 99px; display: inline-flex; align-items: center; gap: 4px;">
+        🗺 Карта для посетителей ↗
+      </a>
+    </div>
+  </div>
+
+  <!-- Главный заголовок панели управления залами -->
+  <header style="margin-bottom: 24px;">
+    <div style="display: inline-flex; align-items: center; gap: 8px; margin-bottom: 10px;">
+      <span style="width: 7px; height: 7px; border-radius: 50%; background: var(--mint);"></span>
+      <span style="font-size: 11px; font-weight: 700; letter-spacing: 0.12em; color: var(--muted); text-transform: uppercase;">
+        РЕЕСТР ПРОСТРАНСТВ ФОНДА · ТОЛЬКО ДЛЯ ХРАНИТЕЛЯ
+      </span>
+    </div>
+    <h1 style="font-family: var(--font-serif); font-size: clamp(30px, 4.2vw, 44px); font-weight: 400; line-height: 1.08; letter-spacing: -0.02em; color: var(--text); margin: 0 0 14px; padding-bottom: 14px; border-bottom: 1.5px solid var(--text); text-wrap: balance;">
+      Управление залами <span style="color: var(--gold);">музея</span>
+    </h1>
+    <p style="font-size: 14px; color: var(--muted); max-width: 840px; line-height: 1.55; margin: 0 0 18px;">
+      Создавайте и настраивайте экспозиционные пространства, изучайте перечень экспонатов внутри каждого зала и перемещайте физические экземпляры фонда.
+    </p>
+
+    <!-- Основные 3 вкладки раздела Залов -->
+    <div class="rooms-section-tabs" id="roomsMainTabs">
+      <button type="button" class="rooms-tab-btn active-tab" onclick="switchRoomsTab('list', this)">
+        <span>🏛</span> Реестр залов и экспонаты ({{ rooms.length }})
+      </button>
+      <button type="button" class="rooms-tab-btn" onclick="switchRoomsTab('form', this)">
+        <span>➕</span> Добавить / Редактировать зал
+      </button>
+      <button type="button" class="rooms-tab-btn" onclick="switchRoomsTab('move', this)">
+        <span>⇋</span> Перемещение экспонатов
+      </button>
+    </div>
+  </header>
+
+  <!-- =========================================================================
+       ВКЛАДКА 1: РЕЕСТР ЗАЛОВ МУЗЕЯ И ЭКСПОНАТЫ ВНУТРИ
+       ========================================================================= -->
+  <section id="roomsTabListSection" class="room-form-card" style="margin-bottom: 30px;">
+    
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; flex-wrap: wrap; gap: 12px;">
+      <div>
+        <h3 style="font-family: var(--font-serif); font-weight: 500; font-size: 22px; line-height: 1.2; color: var(--text); margin: 0 0 4px;">
+          Музейные залы, галереи и депозитарии
+        </h3>
+        <p style="font-size: 12.5px; color: var(--muted); margin: 0;">
+          Выставочные пространства фонда с подробным составом находящихся внутри экспонатов.
+        </p>
+      </div>
+
+      <button type="button" onclick="switchRoomsTab('form'); resetRoomForm();" class="primary" style="display: inline-flex; align-items: center; gap: 6px; padding: 9px 18px; font-size: 12.5px; font-weight: 700; border-radius: 99px; border: 1.5px solid var(--text); background: var(--text); color: #FFFFFF; cursor: pointer;">
+        ➕ Создать новый зал
+      </button>
+    </div>
+
+    <!-- Фильтры по городам / резиденциям фонда -->
+    <div class="rooms-city-filters" id="adminBuildingFilters">
+      <button type="button" class="rooms-city-btn active-city" onclick="filterAdminRooms('all', this)">
+        Все залы ({{ rooms.length }})
+      </button>
+      <button type="button" class="rooms-city-btn" onclick="filterAdminRooms('phuket', this)">
+        🏝 Пхукет
+      </button>
+      <button type="button" class="rooms-city-btn" onclick="filterAdminRooms('moscow', this)">
+        🏛 Москва
+      </button>
+      <button type="button" class="rooms-city-btn" onclick="filterAdminRooms('spb', this)">
+        ⚓ Санкт-Петербург
+      </button>
+    </div>
+
+    <!-- Карточки залов -->
+    <div class="rooms-cards-grid" id="adminRoomsGrid">
+      {% for r in rooms %}
+      {% set count = roomCounts[r.id] or roomCounts[r.name] or 0 %}
+      {% set currentRoomToys = roomToys[r.id] or [] %}
+      <div class="admin-room-item"
+           data-building="{{ r.building or 'Thailand, Phuket' }}"
+           data-name="{{ r.name }}"
+           id="room-card-{{ r.id }}">
+        
+        <div>
+          <!-- Метаданные зала: Локация, Статус, Порядок -->
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; gap: 8px;">
+            <span style="font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; color: var(--gold); text-transform: uppercase;">
+              {{ r.building or 'Главный павильон' }}
+            </span>
+            <div style="display: flex; gap: 6px; align-items: center;">
+              <span style="font-size: 10.5px; padding: 3px 9px; border-radius: 99px; background: {% if r.status == 'active' %}var(--mint-bg){% elif r.status == 'depository' %}var(--gold-bg){% else %}var(--danger-bg){% endif %}; border: 1px solid {% if r.status == 'active' %}var(--mint-line){% elif r.status == 'depository' %}var(--gold-line){% else %}var(--danger-line){% endif %}; color: {% if r.status == 'active' %}var(--mint){% elif r.status == 'depository' %}var(--gold){% else %}var(--danger){% endif %}; font-weight: 600;">
+                {% if r.status == 'active' %}Экспозиция{% elif r.status == 'depository' %}Депозитарий{% else %}Ротация{% endif %}
+              </span>
+              <span style="font-size: 10.5px; color: var(--muted); font-family: monospace; font-variant-numeric: tabular-nums;">#{{ r.order or 10 }}</span>
+            </div>
+          </div>
+
+          <h4 style="font-family: var(--font-serif); font-weight: 500; font-size: 20px; line-height: 1.25; color: var(--text); margin: 0 0 6px;">
+            {{ r.name }}
+          </h4>
+
+          <p style="font-size: 12.5px; color: var(--muted); margin: 0 0 12px; line-height: 1.5;">
+            {{ r.description or 'Выставочное пространство для тематической экспозиции дизайнерского винила и скульптур.' }}
+          </p>
+        </div>
+
+        <div>
+          <!-- Статистика экспонатов и ссылка на 3D карту -->
+          <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--line); padding-top: 10px; margin-bottom: 8px;">
+            <div style="display: flex; align-items: center; gap: 6px;">
+              <span style="width: 7px; height: 7px; border-radius: 50%; background: {% if count > 0 %}var(--mint){% else %}var(--line){% endif %};"></span>
+              <span style="font-size: 12.5px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums;">
+                {{ count }} <span style="font-weight: 400; color: var(--muted);">экспонатов</span>
+              </span>
+            </div>
+            <a href="/map/{{ r.id }}" target="_blank" style="font-size: 11.5px; color: var(--text); text-decoration: none; font-weight: 600; border-bottom: 1px solid var(--line);">
+              Смотреть в 3D ↗
+            </a>
+          </div>
+
+          <!-- ВНУТРЕННИЙ СОСТАВ ЗАЛА: СПИСОК ЭКСПОНАТОВ -->
+          <details class="room-toys-expander" {% if count > 0 and count <= 3 %}open{% endif %}>
+            <summary class="room-toys-summary">
+              <span>👀 Экспонаты в этом зале ({{ count }})</span>
+              <span style="font-size: 10px; color: var(--muted);">▼ список</span>
+            </summary>
+            <div class="room-toys-list">
+              {% if currentRoomToys and currentRoomToys.length > 0 %}
+                {% for t in currentRoomToys %}
+                <div class="room-toy-row">
+                  <div style="display: flex; align-items: center; gap: 8px; min-width: 0;">
+                    {% if t.image_path %}
+                    <img src="/photos/{{ t.image_path }}" class="room-toy-thumb" alt="" loading="lazy">
+                    {% else %}
+                    <div class="room-toy-thumb" style="display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--muted);">◈</div>
+                    {% endif %}
+                    <div style="min-width: 0;">
+                      <div style="font-size: 11.5px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                        {{ t.name }}
+                      </div>
+                      <div style="font-size: 10px; color: var(--muted);">
+                        <code style="color: var(--mint); font-weight: 600;">{{ t.inventory_number }}</code> · {{ t.brand or 'Art Toy' }}
+                      </div>
+                    </div>
+                  </div>
+                  <a href="/toy/{{ t.id }}" target="_blank" style="font-size: 11px; color: var(--text); text-decoration: none; font-weight: 600; flex-shrink: 0; padding: 3px 8px; border-radius: 99px; background: #FFFFFF; border: 1px solid var(--line);">
+                    Паспорт ↗
+                  </a>
+                </div>
+                {% endfor %}
+              {% else %}
+                <div style="color: var(--muted); font-size: 11.5px; padding: 6px 4px; text-align: center;">
+                  В этом зале пока нет размещённых экспонатов.
+                </div>
+              {% endif %}
+            </div>
+          </details>
+
+          <!-- КНОПКИ УПРАВЛЕНИЯ ЗАЛОМ (БЕЗ ОБРЕЗАНИЙ И БЕЗ СБОЕВ JS) -->
+          <div class="room-card-actions">
+            <button type="button"
+                    class="room-action-btn edit-btn"
+                    data-room="{{ r | dump | escape }}"
+                    onclick="editRoomFromEl(this)">
+              ✏️ Редактировать
+            </button>
+
+            <button type="button"
+                    class="room-action-btn assign-btn"
+                    data-room-id="{{ r.id }}"
+                    data-room-name="{{ r.name }}"
+                    onclick="selectDestinationRoomFromEl(this)">
+              ⇋ Назначить сюда
+            </button>
+
+            {% if count == 0 %}
+            <form method="post" action="/admin/rooms/delete/{{ r.id }}" onsubmit="return confirm('Вы уверены, что хотите удалить зал «{{ r.name }}» из реестра фонда? Действие необратимо.');" style="margin: 0; width: 100%;">
+              <button type="submit" class="room-action-btn delete-btn">
+                🗑️ Удалить пустой зал
+              </button>
+            </form>
+            {% else %}
+            <button type="button" disabled class="room-action-btn disabled-btn" title="Зал содержит экспонаты. Чтобы удалить зал, сначала переместите экспонаты в другое помещение.">
+              🔒 Занят ({{ count }} экз.)
+            </button>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- =========================================================================
+       ВКЛАДКА 2: ФОРМА СОЗДАНИЯ / РЕДАКТИРОВАНИЯ ЗАЛА
+       ========================================================================= -->
+  <section id="roomFormCard" class="room-form-card highlighted" style="margin-bottom: 30px;">
+    
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 18px; flex-wrap: wrap; gap: 12px;">
+      <div>
+        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
+          <span id="formModeBadge" style="background: var(--text); color: #FFFFFF; font-weight: 700; font-size: 10px; padding: 3px 10px; border-radius: 99px; letter-spacing: 0.08em;">
+            СОЗДАНИЕ
+          </span>
+          <span style="font-size: 11.5px; color: var(--mint); font-weight: 600;">🔐 Авторизованная запись в реестр</span>
+        </div>
+        <h3 id="formTitle" style="font-family: var(--font-serif); font-weight: 500; font-size: 22px; line-height: 1.25; color: var(--text); margin: 0 0 6px;">
+          Создать новый зал музея
+        </h3>
+        <p id="formSubtitle" style="font-size: 12.5px; color: var(--muted); margin: 0;">
+          Добавьте новую выставочную галерею или архивный депозитарий фонда.
+        </p>
+      </div>
+
+      <button type="button" id="cancelEditBtn" onclick="resetRoomForm()" style="display: none; padding: 8px 16px; font-size: 12px; font-weight: 600; border-radius: 99px; background: transparent; border: 1.5px solid var(--text); color: var(--text); cursor: pointer;">
+        ✕ Отменить редактирование
+      </button>
+    </div>
+
+    <form method="post" action="/admin/rooms/save" id="roomEditForm">
+      <input type="hidden" name="id" id="roomIdInput" value="">
+
+      <div class="room-form-grid">
+        <label class="room-form-label">
+          <span>Название зала / галереи *</span>
+          <input name="name" id="roomNameInput" class="room-form-input" placeholder="Например: Зал кинетической скульптуры" required>
+        </label>
+
+        <label class="room-form-label">
+          <span>Локация / Город / Здание *</span>
+          <input name="building" id="roomBuildingInput" class="room-form-input" list="locationsList" placeholder="Thailand, Phuket / Россия, Москва / Россия, Санкт-Петербург" value="Thailand, Phuket" required>
+          <datalist id="locationsList">
+            <option value="Thailand, Phuket">Таиланд, Пхукет (Резиденция фонда)</option>
+            <option value="Россия, Москва">Россия, Москва (Фонд и Галерея)</option>
+            <option value="Россия, Санкт-Петербург">Россия, Санкт-Петербург (Галерея и Депозитарий)</option>
+          </datalist>
+        </label>
+
+        <label class="room-form-label">
+          <span>Тип помещения и статус экспозиции</span>
+          <select name="status" id="roomStatusSelect" class="room-form-select">
+            <option value="active">Открытый выставочный зал (Постоянная экспозиция)</option>
+            <option value="depository">Служебный депозитарий (Архивное спецхранилище)</option>
+            <option value="maintenance">Зал на ротации / переэкспозиции</option>
+          </select>
+        </label>
+
+        <label class="room-form-label">
+          <span>Порядковый номер при сортировке</span>
+          <input type="number" name="order" id="roomOrderInput" class="room-form-input" value="10">
+        </label>
+      </div>
+
+      <div style="margin-top: 16px;">
+        <label class="room-form-label">
+          <span>Кураторская концепция и описание зала</span>
+          <textarea name="description" id="roomDescInput" class="room-form-textarea" rows="3" placeholder="Опишите тематический фокус, стилистику или авторов, представленных в данном зале..."></textarea>
+        </label>
+      </div>
+
+      <div style="margin-top: 18px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+        <button class="primary" id="saveRoomSubmitBtn" type="submit" style="padding: 11px 24px; font-size: 13px; font-weight: 700; border-radius: 99px; border: 1.5px solid var(--text); background: var(--text); color: #FFFFFF; cursor: pointer;">
+          Сохранить зал в реестре фонда
+        </button>
+      </div>
+    </form>
+  </section>
+
+  <!-- =========================================================================
+       ВКЛАДКА 3: ИНСТРУМЕНТ ПЕРЕМЕЩЕНИЯ ЭКСПОНАТОВ МЕЖДУ ЗАЛАМИ
+       ========================================================================= -->
+  <section id="relocationSection" class="room-form-card" style="margin-bottom: 30px;">
+    
+    <div style="margin-bottom: 18px;">
+      <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
+        <span style="background: var(--lilac-bg); color: var(--lilac); font-weight: 700; font-size: 10px; padding: 3px 10px; border-radius: 99px; border: 1px solid var(--lilac-line); letter-spacing: 0.08em;">
+          ТОПОГРАФИЯ
+        </span>
+        <span style="font-size: 11.5px; color: var(--muted);">Перемещение физических экземпляров между залами фонда</span>
+      </div>
+      <h3 style="font-family: var(--font-serif); font-weight: 500; font-size: 22px; line-height: 1.25; color: var(--text); margin: 0 0 6px;">
+        ⇋ Перемещение экспоната в другой зал
+      </h3>
+      <p style="font-size: 12.5px; color: var(--muted); margin: 0;">
+        Выберите экспонат и целевой зал фонда. Каждое перемещение протоколируется в истории движения музейных ценностей.
+      </p>
+    </div>
+
+    <form method="post" action="/admin/toy-move" id="adminMoveToyForm">
+      <input type="hidden" name="return_url" value="/admin/rooms">
+
+      <div class="room-form-grid" style="margin-bottom: 16px;">
+        <label class="room-form-label">
+          <span>Экспонат для перемещения *</span>
+          <select name="toy_id" id="moveToySelect" class="room-form-select" required>
+            <option value="">-- Выберите экспонат из коллекции --</option>
+            {% for t in allToys %}
+            <option value="{{ t.id }}">
+              [{{ t.inventory_number }}] {{ t.name }} · {{ t.brand }} (сейчас: {{ t.hall or 'Не назначен' }})
+            </option>
+            {% endfor %}
+          </select>
+        </label>
+
+        <label class="room-form-label">
+          <span>Целевой зал назначения *</span>
+          <select name="to_room_id" id="moveToRoomSelect" class="room-form-select" required>
+            <option value="">-- Выберите зал --</option>
+            {% for r in rooms %}
+            <option value="{{ r.id }}">{{ r.name }} ({{ r.building }})</option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 16px;">
+        <label class="room-form-label">
+          <span>Шкаф / Стеллаж</span>
+          <input name="rack" class="room-form-input" placeholder="Стеллаж A1">
+        </label>
+        <label class="room-form-label">
+          <span>Витрина</span>
+          <input name="display_case" class="room-form-input" placeholder="Витрина 01">
+        </label>
+        <label class="room-form-label">
+          <span>Полка</span>
+          <input name="shelf" class="room-form-input" placeholder="Средняя полка">
+        </label>
+        <label class="room-form-label">
+          <span>Ячейка / Место</span>
+          <input name="slot" class="room-form-input" placeholder="Ячейка 1">
+        </label>
+      </div>
+
+      <div class="room-form-grid" style="margin-bottom: 18px;">
+        <label class="room-form-label">
+          <span>Основание / Причина перемещения</span>
+          <input name="reason" class="room-form-input" value="Плановая ротация экспозиции фонда">
+        </label>
+        <label class="room-form-label">
+          <span>Подпись хранителя</span>
+          <input name="curator" class="room-form-input" value="Хранитель фонда">
+        </label>
+      </div>
+
+      <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+        <button class="primary" type="submit" style="padding: 11px 22px; font-size: 13px; font-weight: 700; border-radius: 99px; border: 1.5px solid var(--text); background: var(--text); color: #FFFFFF; cursor: pointer;">
+          Зафиксировать перемещение в реестре
+        </button>
+      </div>
+    </form>
+  </section>
+
+</div>
+
+<script>
+// ПЕРЕКЛЮЧЕНИЕ ОСНОВНЫХ ВКЛАДОК СТРАНИЦЫ
+function switchRoomsTab(tabName, clickedBtn) {
+  const tabs = document.querySelectorAll('#roomsMainTabs .rooms-tab-btn');
+  tabs.forEach(t => t.classList.remove('active-tab'));
+  
+  if (clickedBtn) {
+    clickedBtn.classList.add('active-tab');
+  } else {
+    const idx = tabName === 'list' ? 0 : (tabName === 'form' ? 1 : 2);
+    if (tabs[idx]) tabs[idx].classList.add('active-tab');
+  }
+
+  const listSec = document.getElementById('roomsTabListSection');
+  const formSec = document.getElementById('roomFormCard');
+  const moveSec = document.getElementById('relocationSection');
+
+  // Все секции остаются доступными для скролла, но переключатель подсвечивает нужную и плавно скроллит
+  if (tabName === 'list') {
+    listSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } else if (tabName === 'form') {
+    formSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const nameInput = document.getElementById('roomNameInput');
+    if (nameInput) setTimeout(() => nameInput.focus(), 250);
+  } else if (tabName === 'move') {
+    moveSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const toySel = document.getElementById('moveToySelect');
+    if (toySel) setTimeout(() => toySel.focus(), 250);
+  }
+}
+
+// ФИЛЬТРАЦИЯ ЗАЛОВ ПО ГОРОДАМ
+function filterAdminRooms(category, btn) {
+  const cards = document.querySelectorAll('.admin-room-item');
+  const buttons = document.querySelectorAll('#adminBuildingFilters .rooms-city-btn');
+  buttons.forEach(b => b.classList.remove('active-city'));
+  btn.classList.add('active-city');
+
+  cards.forEach(card => {
+    const building = (card.getAttribute('data-building') || '').toLowerCase();
+    const name = (card.getAttribute('data-name') || '').toLowerCase();
+    if (category === 'all') {
+      card.style.display = 'flex';
+    } else if (category === 'phuket') {
+      card.style.display = (building.includes('phuket') || building.includes('thailand') || building.includes('пхукет')) ? 'flex' : 'none';
+    } else if (category === 'moscow') {
+      card.style.display = (building.includes('москва') || name.includes('москва') || building.includes('moscow')) ? 'flex' : 'none';
+    } else if (category === 'spb') {
+      card.style.display = (building.includes('петербург') || name.includes('петербург') || building.includes('спб') || building.includes('spb')) ? 'flex' : 'none';
+    } else {
+      card.style.display = 'flex';
+    }
+  });
+}
+
+// БЕЗОПАСНЫЙ ВЫЗОВ РЕДАКТИРОВАНИЯ ЗАЛА ИЗ DATA-АТРИБУТА
+function editRoomFromEl(btn) {
+  if (!btn) return;
+  try {
+    const raw = btn.getAttribute('data-room');
+    if (!raw) return;
+    const r = JSON.parse(raw);
+    editRoom(r.id, r.name, r.building, r.status, r.order, r.description);
+  } catch (err) {
+    console.error('Error parsing room data for edit:', err);
+  }
+}
+
+function editRoom(id, name, building, status, order, description) {
+  document.getElementById('roomIdInput').value = id;
+  document.getElementById('roomNameInput').value = name;
+  document.getElementById('roomBuildingInput').value = building || 'Thailand, Phuket';
+  document.getElementById('roomStatusSelect').value = status || 'active';
+  document.getElementById('roomOrderInput').value = order || 10;
+  document.getElementById('roomDescInput').value = description || '';
+
+  document.getElementById('formModeBadge').textContent = 'РЕДАКТИРОВАНИЕ';
+  document.getElementById('formModeBadge').style.background = 'var(--lilac)';
+  document.getElementById('formModeBadge').style.color = '#FFFFFF';
+  document.getElementById('formTitle').textContent = 'Редактировать зал: «' + name + '»';
+  document.getElementById('formSubtitle').textContent = 'Внесите правки в название, локацию или кураторскую концепцию зала.';
+  document.getElementById('saveRoomSubmitBtn').textContent = 'Сохранить изменения зала';
+  document.getElementById('cancelEditBtn').style.display = 'inline-block';
+
+  switchRoomsTab('form');
+}
+
+function resetRoomForm() {
+  document.getElementById('roomIdInput').value = '';
+  document.getElementById('roomNameInput').value = '';
+  document.getElementById('roomBuildingInput').value = 'Thailand, Phuket';
+  document.getElementById('roomStatusSelect').value = 'active';
+  document.getElementById('roomOrderInput').value = '10';
+  document.getElementById('roomDescInput').value = '';
+
+  document.getElementById('formModeBadge').textContent = 'СОЗДАНИЕ';
+  document.getElementById('formModeBadge').style.background = 'var(--text)';
+  document.getElementById('formModeBadge').style.color = '#FFFFFF';
+  document.getElementById('formTitle').textContent = 'Создать новый зал музея';
+  document.getElementById('formSubtitle').textContent = 'Добавьте новую выставочную галерею или архивный депозитарий фонда.';
+  document.getElementById('saveRoomSubmitBtn').textContent = 'Сохранить зал в реестре фонда';
+  document.getElementById('cancelEditBtn').style.display = 'none';
+}
+
+// НАЗНАЧЕНИЕ ЦЕЛЕВОГО ЗАЛА ДЛЯ ПЕРЕМЕЩЕНИЯ
+function selectDestinationRoomFromEl(btn) {
+  if (!btn) return;
+  const roomId = btn.getAttribute('data-room-id');
+  const roomName = btn.getAttribute('data-room-name');
+  selectDestinationRoom(roomId, roomName);
+}
+
+function selectDestinationRoom(roomId, roomName) {
+  const select = document.getElementById('moveToRoomSelect');
+  if (select && roomId) {
+    select.value = roomId;
+    switchRoomsTab('move');
+  }
+}
+</script>
+{% endblock %}

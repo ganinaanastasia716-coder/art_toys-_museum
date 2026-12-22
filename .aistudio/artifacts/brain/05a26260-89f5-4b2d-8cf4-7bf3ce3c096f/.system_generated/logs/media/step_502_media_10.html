@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#FFFFFF">
+  <meta name="description" content="Digital collectible designer toy museum catalog with visual scanner, research dossier, and exhibit management.">
+  <meta property="og:title" content="Popov Toy Museum">
+  <meta property="og:description" content="Digital collectible designer toy museum catalog with visual scanner, research dossier, and exhibit management.">
+  <title>{% block title %}Popov Toy Museum · Галерея дизайнерского винила и арт-скульптур{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,700;1,400&family=Onest:wght@400;500;600&family=Unbounded:wght@900&display=swap">
+  <link rel="stylesheet" href="{{url_for('static',filename='style.css')}}">
+  <link rel="stylesheet" href="{{url_for('static',filename='museum.css')}}">
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script>
+    if(window.Telegram&&window.Telegram.WebApp){
+      try{window.Telegram.WebApp.ready();window.Telegram.WebApp.expand();}catch(e){}
+      {% if not isAdmin %}
+      if(window.Telegram.WebApp.initData&&!sessionStorage.getItem('tg_keeper_checked')){
+        sessionStorage.setItem('tg_keeper_checked','1');
+        fetch('/api/tg/keeper-auth',{
+          method:'POST',
+          credentials:'include',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({initData:window.Telegram.WebApp.initData})
+        }).then(r=>r.json()).then(d=>{if(d&&d.ok){location.reload();}}).catch(function(){});
+      }
+      {% else %}
+      sessionStorage.setItem('tg_keeper_checked','1');
+      {% endif %}
+    }
+  </script>
+</head>
+<body>
+  <div class="ambient ambient-a"></div>
+  <div class="ambient ambient-b"></div>
+  <div class="shell">
+    <header class="topbar">
+      <nav class="tb-links" aria-label="Разделы"><a href="/collection">Коллекция</a><a href="/map">Карта</a></nav>
+      <a class="brandmark" href="/"><span class="brand-type">Popov Toy <b>Museum</b></span></a>
+      <a class="tb-scan" href="/scan">Сканер</a>
+    </header>
+    <main>
+      {% set ms = get_flashed_messages() %}
+      {% if ms and ms.length %}<div class="flash">{{ms|join(' · ')}}</div>{% endif %}
+      {% block content %}{% endblock %}
+    </main>
+    <nav class="nav">
+      <a class="{% if request.path=='/' %}active{% endif %}" href="/"><span>⌂</span><small>Витрина</small></a>
+      <a class="{% if request.path.startswith('/collection') or request.path.startswith('/toy/') %}active{% endif %}" href="/collection"><span>▤</span><small>Коллекция</small></a>
+      <a class="{% if request.path.startswith('/map') %}active{% endif %}" href="/map">
+        <span class="nav-map-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"></polygon>
+            <line x1="9" y1="3" x2="9" y2="18"></line>
+            <line x1="15" y1="6" x2="15" y2="21"></line>
+          </svg>
+        </span>
+        <small>Карта</small>
+      </a>
+      <a class="{% if request.path.startswith('/scan') %}active{% endif %}" href="/scan"><span>◎</span><small>Сканер</small></a>
+      <a class="{% if request.path.startswith('/admin') or request.path.startswith('/keeper') %}active{% endif %}" href="{% if isAdmin %}/admin{% else %}/admin/login{% endif %}"><span>♙</span><small>Хранитель</small></a>
+    </nav>
+  </div>
+  {% include "_qr_modal.html" %}
+</body>
+</html>
+

@@ -1,0 +1,7 @@
+{
+  "name": "Popov Toy Museum",
+  "description": "Digital collectible designer toy museum catalog with visual scanner, research dossier, and exhibit management.",
+  "permissions": [],
+  "capabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

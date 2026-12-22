@@ -1,0 +1,2752 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="page scan-page">
+    {% if not isAdmin %}
+    <div style="margin-bottom: 20px; padding: 14px 18px; background: var(--surface); border: 1px dashed var(--line); border-radius: 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+        <span style="font-size: 13.5px; color: var(--muted);">Are you a museum keeper? Sign in to verify items against the archive and register new pieces.</span>
+        <a href="/keeper?next=/scan" style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: #FFFFFF; background: var(--text); border: 1.5px solid var(--text); padding: 9px 18px; min-height: 40px; border-radius: 99px; text-decoration: none;">
+            <span>Keeper Sign In</span>
+        </a>
+    </div>
+    {% endif %}
+
+    <div class="catalog-top-row">
+        <a class="back-link" href="/"><span>←</span> Home</a>
+    </div>
+
+    <header class="page-header-editorial">
+        <div>
+            <div class="curator-meta-badge" style="margin-bottom: 12px;">
+                <span class="curator-live-dot" aria-hidden="true"></span>
+                <span class="curator-depository-tag">
+                    {% if isAdmin %}РЕЖИМ ХРАНИТЕЛЯ · ПОИСК И СВЕРКА С ФОНДОМ{% else %}VISUAL MATCHING AGAINST THE ARCHIVE{% endif %}
+                </span>
+            </div>
+            <h1>Exhibit Scanner</h1>
+            <p class="lead-m">
+                Point your camera, capture your screen, or upload a photo to match against the museum archive in real time.
+            </p>
+        </div>
+    </header>
+</div>
+
+<section class="scanner">
+
+    <!-- =================================================
+         ОБЛАСТЬ КАМЕРЫ И ПРЕДПРОСМОТРА
+         (Симметричное расположение фото внутри всего окна сканера)
+         ================================================= -->
+    <div class="scanner-camera" id="scannerCamera">
+
+        <!-- ЖИВОЙ ПОТОК КАМЕРЫ (ЧИСТЫЙ ВИДОИСКАТЕЛЬ БЕЗ ЧЕРНЫХ ПЛАШЕК) -->
+        <video
+            id="camera"
+            autoplay
+            playsinline
+            muted
+        ></video>
+
+        <!-- ЭЛЕГАНТНЫЙ ФОН ПРИ ИНИЦИАЛИЗАЦИИ КАМЕРЫ -->
+        <div class="camera-backdrop" id="cameraBackdrop">
+            <div class="aperture-icon" aria-hidden="true">◎</div>
+            <div class="camera-status-text" id="cameraStatusText">Scanner viewfinder ready</div>
+        </div>
+
+        <!-- ФОТО: СИММЕТРИЧНО ПО ЦЕНТРУ ВСЕГО ОКНА СКАНЕРА БЕЗ ОБРЕЗКИ -->
+        <img
+            id="preview"
+            alt="Exhibit photo"
+            hidden
+        >
+
+        <!-- РАМКА СКАНИРОВАНИЯ ТОЧНО В РАЗМЕР ВСЕГО СКАНЕРА -->
+        <div class="scan-overlay" id="scanOverlay">
+            <div class="scan-corners"></div>
+            <div class="scan-line" id="scanLine"></div>
+        </div>
+
+        <!-- РЕЖИМ ОЖИДАНИЯ РЕЗУЛЬТАТОВ ПОИСКА -->
+        <div class="scan-searching-overlay" id="searchingOverlay" hidden>
+            <div class="searching-pulse" aria-hidden="true"></div>
+            <div class="searching-badge">
+                <div class="searching-spinner" aria-hidden="true"></div>
+                <div class="searching-copy">
+                    <strong>Searching the collection…</strong>
+                    <span>Comparing silhouette against archive exhibits</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- ПОДСКАЗКА ВНУТРИ ВИДОИСКАТЕЛЯ -->
+        <div class="camera-hint" id="cameraHint">
+            Point the camera at a figurine
+        </div>
+
+        <!-- CANVAS ДЛЯ ЗАХВАТА СНИМКА -->
+        <canvas id="captureCanvas" hidden></canvas>
+    </div>
+
+    <!-- =================================================
+         ИНДИКАТОР: КОГДА ФАЙЛ ВЫБРАН И ДОБАВЛЕН
+         ================================================= -->
+    <div class="file-added-indicator" id="fileAddedIndicator" hidden>
+        <div class="file-added-badge">
+            <span class="file-added-check">✓</span>
+            <div class="file-added-text">
+                <strong id="fileNameLabel">File added</strong>
+                <span id="fileMetaLabel">Image centered in scanner · ready to recognize</span>
+            </div>
+        </div>
+        <button type="button" class="file-reset-inline-btn" id="clearFileBtn">
+            Replace
+        </button>
+    </div>
+
+    <!-- =================================================
+         ПАНЕЛЬ УПРАВЛЕНИЯ (ТОЛЬКО ТЕКСТ НА КНОПКАХ, БЕЗ ЗНАЧКОВ)
+         ================================================= -->
+    <div class="scanner-controls" id="scannerControls">
+
+        <!-- ВЫБРАТЬ ФАЙЛ (ТОЛЬКО ТЕКСТ) -->
+        <label class="file-button room-btn-emerald" for="photo" id="chooseFileLabel">
+            <span>Choose File</span>
+            <input
+                type="file"
+                id="photo"
+                name="photo"
+                accept="image/*"
+            >
+        </label>
+
+        <!-- СДЕЛАТЬ СНИМОК (ТОЛЬКО ТЕКСТ) -->
+        <button
+            type="button"
+            class="camera-button room-btn-purple"
+            id="takePhoto"
+        >
+            <span>Take Photo</span>
+        </button>
+
+        <!-- СНИМОК С ЭКРАНА (ТОЛЬКО ТЕКСТ) -->
+        <button
+            type="button"
+            class="screen-button room-btn-blue"
+            id="captureScreenBtn"
+            title="Capture a snapshot of any window or screen"
+        >
+            <span>Capture Screen</span>
+        </button>
+
+        <!-- НОВЫЙ СНИМОК (ТОЛЬКО ТЕКСТ) -->
+        <button
+            type="button"
+            class="reset-button room-btn-amber"
+            id="resetPhotoBtn"
+            hidden
+        >
+            <span>New Photo</span>
+        </button>
+
+    </div>
+
+    <!-- =================================================
+         НАСТРАИВАЕМЫЙ ПОРОГ ПОИСКА (БЕГУНОК 10–100)
+         ================================================= -->
+    <div class="threshold-slider-dock" id="thresholdSliderDock">
+        <div class="threshold-dock-head">
+            <div class="threshold-title-group">
+                <span class="threshold-glyph" aria-hidden="true">🎚</span>
+                <span class="threshold-title">Match strictness:</span>
+                <span class="threshold-value-pill" id="thresholdDisplay">60%</span>
+            </div>
+            <span class="threshold-hint-label">Min: 10% · Max: 100% · Step: 1%</span>
+        </div>
+        <div class="threshold-control-track">
+            <span class="threshold-limit">10</span>
+            <input
+                type="range"
+                id="thresholdSlider"
+                name="threshold"
+                min="10"
+                max="100"
+                step="1"
+                value="60"
+                class="curator-slider-input"
+                aria-label="Match strictness from 10 to 100"
+            >
+            <span class="threshold-limit">100</span>
+        </div>
+        <div class="threshold-status-annotation" id="thresholdAnnotation">
+            Default threshold (60%) — balanced precision and recall for the archive
+        </div>
+    </div>
+
+    <!-- =================================================
+         КНОПКА РАСПОЗНАТЬ ОБЪЕКТ (ПРИ ВЫБОРЕ ФАЙЛА)
+         ================================================= -->
+    <div class="recognize-action-dock" id="recognizeActionDock" hidden>
+        <button
+            type="button"
+            class="primary recognize-button room-btn-blue pulse-action"
+            id="recognizeButton"
+        >
+            <span>Recognize Object</span>
+        </button>
+    </div>
+
+    <!-- СТАТУС -->
+    <p
+        id="status"
+        class="status"
+        aria-live="polite"
+    ></p>
+
+</section>
+
+<!-- =====================================================
+     РЕЗУЛЬТАТЫ СКАНИРОВАНИЯ
+     ===================================================== -->
+<section
+    id="results"
+    class="scan-results"
+    hidden
+>
+    <div class="results-curator-header">
+        <div>
+            <span class="eyebrow">
+                {% if isAdmin %}РЕЗУЛЬТАТ ПРОВЕРКИ МУЗЕЙНОГО ФОНДА (ADMIN){% else %}COLLECTION SEARCH RESULTS{% endif %}
+            </span>
+            <h2 id="result-title">Results</h2>
+        </div>
+        <button type="button" class="mini-rescan-btn" id="nextScanBtn">
+            <span>Scan Next</span>
+        </button>
+    </div>
+
+    <div id="body"></div>
+</section>
+
+<style>
+/* =====================================================
+   ОСНОВНОЙ КОНТЕЙНЕР СКАНЕРА
+   ===================================================== */
+.scanner {
+    width: 100%;
+    max-width: 780px;
+    margin: 0 auto;
+    padding: 20px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    box-shadow: none;
+}
+
+@keyframes pulseHighlightMint {
+    0% { box-shadow: 0 0 0 0 rgba(28, 124, 102, 0.35); background: rgba(28, 124, 102, 0.14); }
+    70% { box-shadow: 0 0 0 10px rgba(28, 124, 102, 0); background: rgba(28, 124, 102, 0.08); }
+    100% { box-shadow: 0 0 0 0 rgba(28, 124, 102, 0); background: #FFFFFF; }
+}
+@keyframes pulseHighlightGold {
+    0% { box-shadow: 0 0 0 0 rgba(138, 109, 59, 0.35); background: rgba(138, 109, 59, 0.14); }
+    70% { box-shadow: 0 0 0 10px rgba(138, 109, 59, 0); background: rgba(138, 109, 59, 0.08); }
+    100% { box-shadow: 0 0 0 0 rgba(138, 109, 59, 0); background: #FFFFFF; }
+}
+.field-highlight-mint {
+    animation: pulseHighlightMint 2.2s ease-out 1 !important;
+}
+.field-highlight-gold {
+    animation: pulseHighlightGold 2.2s ease-out 1 !important;
+}
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+/* =====================================================
+   ВИДОИСКАТЕЛЬ СКАНЕРА
+   (Тёмный кадр для чистого контраста камеры и фото)
+   ===================================================== */
+.scanner-camera {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    border-radius: 20px;
+    background: #151822;
+    border: 1px solid var(--line);
+    box-shadow: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* ЖИВАЯ КАМЕРА */
+#camera {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    z-index: 2;
+    background: transparent;
+}
+
+/* ФОН ВИДОИСКАТЕЛЯ */
+.camera-backdrop {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    z-index: 1;
+    color: #c8c6c2;
+    background: radial-gradient(circle at center, #202534 0%, #151822 100%);
+    transition: opacity .3s ease;
+}
+.aperture-icon {
+    font-size: 38px;
+    color: #EDE4D3;
+    opacity: .9;
+    animation: aperturePulse 2.8s ease-in-out infinite;
+}
+@keyframes aperturePulse {
+    0%, 100% { transform: scale(1); opacity: .7; }
+    50% { transform: scale(1.1); opacity: 1; }
+}
+.camera-status-text {
+    font-size: 13px;
+    color: #EDE4D3;
+    letter-spacing: .3px;
+}
+
+/* ФОТО: СТРОГО СИММЕТРИЧНО ПО ВСЕМУ ОКНУ СКАНЕРА */
+.scanner-camera #preview {
+    display: none !important;
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-sizing: border-box !important;
+    object-fit: contain !important;
+    object-position: center center !important;
+    z-index: 4 !important;
+    background: transparent !important;
+    image-rendering: high-quality;
+}
+
+/* КОГДА ФОТО СДЕЛАНО ИЛИ ВЫБРАНО */
+.scanner-camera.has-photo #preview {
+    display: block !important;
+}
+.scanner-camera.has-photo #camera {
+    display: none !important;
+}
+.scanner-camera.has-photo .camera-backdrop {
+    display: none !important;
+}
+
+/* =====================================================
+   РАМКА СКАНИРОВАНИЯ
+   ===================================================== */
+.scan-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    pointer-events: none;
+    border-radius: 26px;
+}
+
+.scan-corners {
+    position: absolute;
+    inset: 0;
+    border: 2px solid rgba(255, 255, 255, 0.28);
+    border-radius: 26px;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 0 24px rgba(247, 224, 181, 0.18);
+}
+.scan-corners::before,
+.scan-corners::after {
+    content: '';
+    position: absolute;
+    width: 32px;
+    height: 32px;
+    border-color: #f7e0b5;
+    border-style: solid;
+    pointer-events: none;
+}
+.scan-corners::before {
+    top: 12px;
+    left: 12px;
+    border-width: 3px 0 0 3px;
+    border-top-left-radius: 14px;
+}
+.scan-corners::after {
+    bottom: 12px;
+    right: 12px;
+    border-width: 0 3px 3px 0;
+    border-bottom-right-radius: 14px;
+}
+
+.scan-line {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent 0%, rgba(247, 224, 181, 0.95) 50%, transparent 100%);
+    box-shadow: 0 0 16px rgba(247, 224, 181, 0.85);
+    animation: scanMove 2.6s ease-in-out infinite;
+}
+@keyframes scanMove {
+    0% { top: 3%; opacity: .3; }
+    50% { top: 95%; opacity: 1; }
+    100% { top: 3%; opacity: .3; }
+}
+
+/* =====================================================
+   РЕЖИМ ОЖИДАНИЯ РЕЗУЛЬТАТОВ ПОИСКА
+   ===================================================== */
+.scan-searching-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 6;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(10, 8, 16, 0.65);
+    backdrop-filter: blur(6px);
+}
+.scan-searching-overlay[hidden] {
+    display: none !important;
+}
+
+.searching-pulse {
+    position: absolute;
+    width: 140px;
+    height: 140px;
+    border-radius: 50%;
+    border: 2px solid rgba(247, 224, 181, 0.4);
+    box-shadow: 0 0 30px rgba(247, 224, 181, 0.35);
+    animation: pulseRing 1.8s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
+    pointer-events: none;
+}
+@keyframes pulseRing {
+    0% { transform: scale(0.6); opacity: 0.8; }
+    100% { transform: scale(1.6); opacity: 0; }
+}
+
+.searching-badge {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 22px;
+    border-radius: 20px;
+    background: rgba(23, 20, 32, 0.94);
+    border: 1px solid rgba(247, 224, 181, 0.45);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45), 0 0 20px rgba(247, 224, 181, 0.2);
+}
+.searching-spinner {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 2.5px solid rgba(247, 224, 181, 0.25);
+    border-top-color: var(--gold);
+    animation: spin 0.8s linear infinite;
+    flex-shrink: 0;
+}
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+.searching-copy {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.25;
+}
+.searching-copy strong {
+    font-size: 13px;
+    color: #fff;
+    letter-spacing: .4px;
+}
+.searching-copy span {
+    font-size: 10px;
+    color: #b7b0c4;
+    margin-top: 3px;
+}
+
+/* =====================================================
+   ТЕКСТ ВНУТРИ ВИДОИСКАТЕЛЯ
+   ===================================================== */
+.camera-hint {
+    position: absolute;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%);
+    z-index: 5;
+    width: max-content;
+    max-width: 90%;
+    padding: 7px 15px;
+    border-radius: 99px;
+    background: rgba(14, 12, 20, 0.78);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    color: #eae5f2;
+    font-size: 12px;
+    text-align: center;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+.scanner-camera.has-photo .camera-hint {
+    display: none !important;
+}
+
+/* =====================================================
+   ИНДИКАТОР ДОБАВЛЕННОГО ФАЙЛА
+   ===================================================== */
+.file-added-indicator {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 14px;
+    padding: 12px 18px;
+    border-radius: 16px;
+    background: #FFFFFF;
+    border: 1px solid var(--mint-line);
+    box-shadow: none;
+}
+.file-added-indicator[hidden] {
+    display: none !important;
+}
+.file-added-badge {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+.file-added-check {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--mint);
+    color: #FFFFFF;
+    font-weight: 700;
+    font-size: 13px;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+}
+.file-added-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+.file-added-text strong {
+    font-size: 13px;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.file-added-text span {
+    font-size: 11px;
+    color: var(--mint);
+    margin-top: 2px;
+}
+.file-reset-inline-btn {
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--text);
+    border-radius: 99px;
+    padding: 7px 14px;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all .2s;
+}
+.file-reset-inline-btn:hover {
+    background: var(--text);
+    border-color: var(--text);
+    color: #FFFFFF;
+}
+
+/* =====================================================
+   КНОПКИ УПРАВЛЕНИЯ (ТОЛЬКО ТЕКСТ)
+   ===================================================== */
+.scanner-controls {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    margin-top: 16px;
+    flex-wrap: wrap;
+}
+.file-button,
+.camera-button,
+.screen-button,
+.reset-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 46px;
+    padding: 11px 22px;
+    border-radius: 99px;
+    border: 1.5px solid var(--text);
+    background: transparent;
+    color: var(--text);
+    font-size: 13.5px;
+    font-weight: 500;
+    cursor: pointer;
+    text-decoration: none;
+    transition: background .2s ease, color .2s ease, transform .2s ease, border-color .2s ease;
+    user-select: none;
+}
+.file-button:hover,
+.camera-button:hover,
+.screen-button:hover,
+.reset-button:hover {
+    background: var(--text);
+    color: #FFFFFF;
+    transform: translateY(-1px);
+}
+.file-button:active,
+.camera-button:active,
+.screen-button:active,
+.reset-button:active {
+    transform: translateY(0);
+}
+.file-button input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+}
+.reset-button[hidden] {
+    display: none !important;
+}
+
+/* =====================================================
+   КНОПКА «РАСПОЗНАТЬ ОБЪЕКТ»
+   ===================================================== */
+.recognize-action-dock {
+    margin-top: 14px;
+}
+.recognize-action-dock[hidden] {
+    display: none !important;
+}
+.recognize-button {
+    width: 100%;
+    min-height: 50px;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: .2px;
+    border-radius: 99px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--text);
+    color: #FFFFFF;
+    border: 1.5px solid var(--text);
+    box-shadow: none;
+    cursor: pointer;
+}
+.recognize-button:hover {
+    background: #2f3646;
+    border-color: #2f3646;
+}
+.pulse-action {
+    animation: none;
+}
+/* =====================================================
+   БЕГУНОК СТРОГОСТИ ПОИСКА СОВПАДЕНИЙ (10–100)
+   ===================================================== */
+.threshold-slider-dock {
+    margin-top: 16px;
+    padding: 16px 20px;
+    background: #FFFFFF;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    box-shadow: none;
+    transition: border-color .2s ease;
+}
+.threshold-slider-dock:hover {
+    border-color: var(--text);
+}
+.threshold-dock-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+}
+.threshold-title-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.threshold-glyph {
+    font-size: 15px;
+    color: var(--gold);
+}
+.threshold-title {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--text);
+}
+.threshold-value-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 46px;
+    padding: 3px 11px;
+    border-radius: 99px;
+    background: var(--text);
+    border: 1px solid var(--text);
+    color: #FFFFFF;
+    font-size: 12.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+.threshold-hint-label {
+    font-size: 11.5px;
+    color: var(--muted);
+}
+.threshold-control-track {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.threshold-limit {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+    min-width: 24px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+.curator-slider-input {
+    flex: 1;
+    -webkit-appearance: none;
+    appearance: none;
+    height: 6px;
+    border-radius: 6px;
+    background: var(--surface2);
+    outline: none;
+    cursor: pointer;
+    transition: background .2s ease;
+}
+.curator-slider-input::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--text);
+    border: 2px solid #FFFFFF;
+    box-shadow: 0 2px 6px rgba(31, 36, 48, 0.28);
+    cursor: grab;
+    transition: transform .15s ease;
+}
+.curator-slider-input::-webkit-slider-thumb:hover {
+    transform: scale(1.12);
+}
+.curator-slider-input::-webkit-slider-thumb:active {
+    cursor: grabbing;
+    transform: scale(1.18);
+}
+.curator-slider-input::-moz-range-thumb {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--text);
+    border: 2px solid #FFFFFF;
+    box-shadow: 0 2px 6px rgba(31, 36, 48, 0.28);
+    cursor: grab;
+}
+.threshold-status-annotation {
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.45;
+}
+
+/* Стили карточек результатов и состояний */
+.result-state-banner {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 18px;
+    border-radius: 14px;
+    margin-bottom: 20px;
+    font-size: 13.5px;
+    font-weight: 500;
+}
+.state-passed {
+    background: var(--mint-bg);
+    border: 1px solid var(--mint-line);
+    color: var(--mint);
+}
+.state-candidate {
+    background: var(--gold-bg);
+    border: 1px solid var(--gold-line);
+    color: var(--gold);
+}
+.state-none {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    color: var(--text);
+}
+.state-empty {
+    background: var(--surface2);
+    border: 1px solid var(--line);
+    color: var(--text);
+}
+.state-error {
+    background: var(--danger-bg);
+    border: 1px solid var(--danger-line);
+    color: var(--danger);
+}
+.algorithm-info-bar {
+    padding: 11px 16px;
+    border-radius: 12px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    margin-bottom: 18px;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.45;
+}
+.algorithm-info-bar strong {
+    color: var(--text);
+}
+.reasons-tags-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+}
+.reason-tag-chip {
+    font-size: 10.5px;
+    padding: 3px 9px;
+    border-radius: 99px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    color: var(--text);
+    line-height: 1.3;
+}
+.candidates-subdivision {
+    margin-top: 32px;
+    padding-top: 22px;
+    border-top: 1px dashed var(--line);
+}
+.candidates-subdivision-head {
+    margin-bottom: 14px;
+}
+.candidates-subdivision-head h4 {
+    margin: 0;
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    font-weight: 600;
+}
+.candidates-subdivision-head p {
+    margin: 4px 0 0;
+    font-size: 12.5px;
+    color: var(--muted);
+}
+
+/* =====================================================
+   СТАТУС
+   ===================================================== */
+.status {
+    min-height: 22px;
+    margin: 14px 0 0;
+    text-align: center;
+    font-size: 13px;
+    color: var(--muted);
+}
+
+/* =====================================================
+   РЕЗУЛЬТАТЫ СКАНИРОВАНИЯ
+   ===================================================== */
+.scan-results {
+    max-width: 1000px;
+    margin: 36px auto 0;
+    padding-top: 20px;
+    border-top: 1.5px solid var(--text);
+}
+.results-curator-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-bottom: 20px;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+.results-curator-header h2 {
+    margin: 4px 0 0;
+    font-family: var(--font-serif);
+    font-weight: 400;
+    font-size: clamp(26px, 3.8vw, 38px);
+    line-height: 1.05;
+    color: var(--text);
+}
+.mini-rescan-btn {
+    display: inline-flex;
+    align-items: center;
+    padding: 8px 18px;
+    min-height: 40px;
+    border-radius: 99px;
+    background: transparent;
+    border: 1.5px solid var(--text);
+    color: var(--text);
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all .2s;
+}
+.mini-rescan-btn:hover {
+    background: var(--text);
+    color: #FFFFFF;
+}
+
+/* Карточки найденных экспонатов */
+.match-card-wrapper {
+    position: relative;
+}
+.match-card-wrapper .thumb {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 230px;
+    aspect-ratio: 1 / 1;
+    background: var(--surface);
+    overflow: hidden;
+    box-sizing: border-box;
+    padding: 10px;
+}
+.match-card-wrapper .thumb img {
+    display: block;
+    width: auto !important;
+    height: auto !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
+    min-width: 0;
+    min-height: 0;
+    object-fit: contain !important;
+    object-position: center center !important;
+    padding: 0;
+    box-sizing: border-box;
+}
+.admin-curator-dock {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 8px;
+    padding: 9px 14px;
+    border-radius: 12px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+}
+.admin-curator-dock small {
+    font-size: 10px;
+    color: var(--gold);
+    font-weight: 600;
+    letter-spacing: .08em;
+}
+.admin-edit-action {
+    color: var(--text);
+    font-size: 11.5px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    font-weight: 600;
+}
+.admin-edit-action:hover {
+    color: var(--cobalt);
+}
+
+/* =====================================================
+   АДАПТИВНОСТЬ
+   ===================================================== */
+@media (max-width: 600px) {
+    .scanner-camera {
+        aspect-ratio: 3 / 4;
+        border-radius: 20px;
+    }
+    .scan-corners {
+        border-radius: 20px;
+    }
+    .match-card-wrapper .thumb {
+        height: 180px;
+        aspect-ratio: 1 / 1;
+        padding: 8px;
+    }
+    .scanner-controls {
+        gap: 8px;
+    }
+    .file-button,
+    .camera-button,
+    .screen-button,
+    .reset-button {
+        flex: 1;
+        padding-left: 10px;
+        padding-right: 10px;
+        font-size: 12.5px;
+    }
+}
+@media (max-width: 420px) {
+    .scanner-controls {
+        flex-direction: column;
+    }
+    .file-button,
+    .camera-button,
+    .screen-button,
+    .reset-button {
+        width: 100%;
+    }
+}
+</style>
+
+<script>
+/* =====================================================
+   ЭЛЕМЕНТЫ
+   ===================================================== */
+const camera = document.getElementById("camera");
+const preview = document.getElementById("preview");
+const canvas = document.getElementById("captureCanvas");
+const scannerCamera = document.getElementById("scannerCamera");
+const cameraBackdrop = document.getElementById("cameraBackdrop");
+const cameraStatusText = document.getElementById("cameraStatusText");
+const cameraHint = document.getElementById("cameraHint");
+const scanOverlay = document.getElementById("scanOverlay");
+const searchingOverlay = document.getElementById("searchingOverlay");
+
+const photoInput = document.getElementById("photo");
+const takePhotoButton = document.getElementById("takePhoto");
+const captureScreenBtn = document.getElementById("captureScreenBtn");
+const resetPhotoBtn = document.getElementById("resetPhotoBtn");
+
+const thresholdSlider = document.getElementById("thresholdSlider");
+const thresholdDisplay = document.getElementById("thresholdDisplay");
+const thresholdAnnotation = document.getElementById("thresholdAnnotation");
+
+const fileAddedIndicator = document.getElementById("fileAddedIndicator");
+const fileNameLabel = document.getElementById("fileNameLabel");
+const fileMetaLabel = document.getElementById("fileMetaLabel");
+const clearFileBtn = document.getElementById("clearFileBtn");
+
+const recognizeActionDock = document.getElementById("recognizeActionDock");
+const recognizeButton = document.getElementById("recognizeButton");
+
+const status = document.getElementById("status");
+const results = document.getElementById("results");
+const resultTitle = document.getElementById("result-title");
+const body = document.getElementById("body");
+const nextScanBtn = document.getElementById("nextScanBtn");
+
+/* =====================================================
+   СОСТОЯНИЕ
+   ===================================================== */
+let cameraStream = null;
+let selectedFile = null;
+let previewUrl = null;
+let isSearching = false;
+let lastScanData = null; // Кеш результатов для мгновенного пересчета при сдвиге бегунка
+
+/* =====================================================
+   ИНИЦИАЛИЗАЦИЯ И ОБРАБОТКА БЕГУНКА СТРОГОСТИ (10–100)
+   ===================================================== */
+function updateThresholdAnnotation(val) {
+    if (!thresholdAnnotation) return;
+    if (val < 35) {
+        thresholdAnnotation.textContent = `Lenient threshold (${val}%) — broad candidate search allowing wider angles and lighting variations.`;
+    } else if (val <= 65) {
+        thresholdAnnotation.textContent = `Balanced threshold (${val}%) — recommended default for the museum archive (60%).`;
+    } else if (val <= 85) {
+        thresholdAnnotation.textContent = `Strict threshold (${val}%) — requires strong silhouette (dHash) and color palette similarity.`;
+    } else {
+        thresholdAnnotation.textContent = `Maximum strictness (${val}%) — matches only near-identical angles, proportions, and colors.`;
+    }
+}
+
+// Восстановление локальной настройки сессии текущего пользователя (по умолчанию строго 60)
+const savedThreshold = parseInt(sessionStorage.getItem("popov_museum_threshold"), 10) || 60;
+if (thresholdSlider) {
+    thresholdSlider.value = savedThreshold;
+    thresholdDisplay.textContent = `${savedThreshold}%`;
+    updateThresholdAnnotation(savedThreshold);
+
+    // Мгновенный пересчет результатов при изменении положения бегунка
+    thresholdSlider.addEventListener("input", function () {
+        const currentVal = parseInt(this.value, 10);
+        thresholdDisplay.textContent = `${currentVal}%`;
+        updateThresholdAnnotation(currentVal);
+        sessionStorage.setItem("popov_museum_threshold", currentVal);
+
+        // Пересчет результатов поиска заново на лету!
+        if (lastScanData) {
+            renderScanResults(lastScanData, currentVal);
+        }
+    });
+}
+
+/* =====================================================
+   ЗАПУСК КАМЕРЫ (ЧИСТЫЙ ВИДОИСКАТЕЛЬ, БЕЗ ЧЕРНОГО ЭКРАНА)
+   ===================================================== */
+async function startCamera() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        cameraStatusText.textContent = "Camera unavailable. Choose a file or capture your screen";
+        cameraHint.textContent = "Use “Choose File” or “Capture Screen”";
+        return;
+    }
+
+    try {
+        cameraStatusText.textContent = "Starting viewfinder…";
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+            video: {
+                facingMode: { ideal: "environment" },
+                width: { ideal: 1920 },
+                height: { ideal: 1080 }
+            },
+            audio: false
+        });
+
+        camera.srcObject = cameraStream;
+        await camera.play();
+
+        cameraBackdrop.style.opacity = "0";
+        setTimeout(() => {
+            if (cameraStream) {
+                cameraBackdrop.style.display = "none";
+            }
+        }, 300);
+
+        cameraHint.textContent = "Point the camera at a figurine";
+        status.textContent = "";
+
+    } catch (error) {
+        console.warn("CAMERA NOTICE:", error);
+        cameraStatusText.textContent = "Camera disconnected or awaiting permission";
+        cameraHint.textContent = "Use “Capture Screen” or “Choose File”";
+    }
+}
+
+/* =====================================================
+   ОСТАНОВКА КАМЕРЫ
+   ===================================================== */
+function stopCamera() {
+    if (!cameraStream) return;
+    cameraStream.getTracks().forEach(track => track.stop());
+    cameraStream = null;
+}
+
+/* =====================================================
+   СДЕЛАТЬ СНИМОК С КАМЕРЫ
+   ===================================================== */
+takePhotoButton.addEventListener("click", async function () {
+    if (isSearching) return;
+
+    if (cameraStream && (camera.videoWidth > 0 || camera.readyState >= 2)) {
+        const width = camera.videoWidth || 1280;
+        const height = camera.videoHeight || 960;
+
+        canvas.width = width;
+        canvas.height = height;
+        const context = canvas.getContext("2d");
+        context.drawImage(camera, 0, 0, width, height);
+
+        // Проверка на наличие музейного QR-кода в кадре камеры
+        if (window.BarcodeDetector) {
+            try {
+                const detector = new BarcodeDetector({ formats: ['qr_code'] });
+                const barcodes = await detector.detect(canvas);
+                if (barcodes && barcodes.length) {
+                    const raw = (barcodes[0].rawValue || '').trim();
+                    if (raw.includes('/toy/') || raw.includes('PM-TOY-')) {
+                        status.textContent = "Exhibit QR code detected! Opening digital passport…";
+                        const targetUrl = raw.startsWith('http') ? raw : (raw.startsWith('/') ? raw : `/toy/${raw}`);
+                        window.location.href = targetUrl;
+                        return;
+                    }
+                }
+            } catch (qrDetectErr) {}
+        }
+
+        canvas.toBlob(function (blob) {
+            if (!blob) {
+                status.textContent = "Failed to save camera snapshot.";
+                return;
+            }
+
+            selectedFile = new File([blob], "camera_capture.jpg", { type: "image/jpeg" });
+            showPreview(selectedFile);
+            executeSearch(selectedFile);
+        }, "image/jpeg", 0.94);
+        return;
+    }
+
+    if (navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) {
+        await captureFromScreen();
+    } else {
+        photoInput.click();
+    }
+});
+
+/* =====================================================
+   СНИМОК С ЭКРАНА (SCREEN CAPTURE / SCREENSHOT)
+   ===================================================== */
+async function captureFromScreen() {
+    if (isSearching) return;
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+        status.textContent = "Screen capture is not supported in this browser. Please choose a photo file.";
+        photoInput.click();
+        return;
+    }
+
+    try {
+        status.textContent = "Select the window or screen area showing the toy…";
+        const stream = await navigator.mediaDevices.getDisplayMedia({
+            video: { cursor: "never" },
+            audio: false
+        });
+
+        const tempVideo = document.createElement("video");
+        tempVideo.srcObject = stream;
+        tempVideo.muted = true;
+        await tempVideo.play();
+
+        await new Promise(resolve => setTimeout(resolve, 250));
+
+        const width = tempVideo.videoWidth || 1280;
+        const height = tempVideo.videoHeight || 720;
+
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(tempVideo, 0, 0, width, height);
+
+        stream.getTracks().forEach(track => track.stop());
+
+        canvas.toBlob(function (blob) {
+            if (!blob) {
+                status.textContent = "Failed to save screen capture.";
+                return;
+            }
+
+            selectedFile = new File([blob], "screen_snapshot.jpg", { type: "image/jpeg" });
+            showPreview(selectedFile);
+            executeSearch(selectedFile);
+        }, "image/jpeg", 0.94);
+
+    } catch (err) {
+        console.warn("Screen capture cancelled or error:", err);
+        if (err.name === "NotAllowedError") {
+            status.textContent = "Screen capture cancelled.";
+        } else {
+            status.textContent = "Use “Choose File” to upload an image.";
+        }
+    }
+}
+
+captureScreenBtn.addEventListener("click", captureFromScreen);
+
+/* =====================================================
+   ВЫБОР ФАЙЛА
+   ===================================================== */
+photoInput.addEventListener("change", function () {
+    const file = this.files && this.files[0];
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+        status.textContent = "Please select an image file (JPG, PNG, WEBP, HEIC).";
+        this.value = "";
+        return;
+    }
+
+    selectedFile = file;
+    showPreview(file);
+
+    const sizeKb = Math.round(file.size / 1024);
+    fileNameLabel.textContent = file.name;
+    fileMetaLabel.textContent = `File added (${sizeKb} KB) · centered in scanner`;
+    fileAddedIndicator.hidden = false;
+
+    recognizeActionDock.hidden = false;
+    status.textContent = "File ready. Adjust match strictness and click “Recognize Object”.";
+
+    results.hidden = true;
+});
+
+clearFileBtn.addEventListener("click", resetToLiveCamera);
+resetPhotoBtn.addEventListener("click", resetToLiveCamera);
+
+if (nextScanBtn) {
+    nextScanBtn.addEventListener("click", resetToLiveCamera);
+}
+
+recognizeButton.addEventListener("click", function () {
+    if (!selectedFile) {
+        status.textContent = "Please select an image file first.";
+        return;
+    }
+    executeSearch(selectedFile);
+});
+
+/* =====================================================
+   ОТОБРАЗИТЬ ФОТО В СКАНЕРЕ
+   ===================================================== */
+function showPreview(file) {
+    if (previewUrl) {
+        URL.revokeObjectURL(previewUrl);
+    }
+    previewUrl = URL.createObjectURL(file);
+    preview.src = previewUrl;
+    preview.hidden = false;
+
+    scannerCamera.classList.add("has-photo");
+    resetPhotoBtn.hidden = false;
+
+    stopCamera();
+}
+
+/* =====================================================
+   СБРОС К ЖИВОМУ ВИДОИСКАТЕЛЮ КАМЕРЫ
+   ===================================================== */
+function resetToLiveCamera() {
+    isSearching = false;
+    selectedFile = null;
+    photoInput.value = "";
+    lastScanData = null;
+
+    if (previewUrl) {
+        URL.revokeObjectURL(previewUrl);
+        previewUrl = null;
+    }
+    preview.src = "";
+    preview.hidden = true;
+
+    scannerCamera.classList.remove("has-photo");
+    searchingOverlay.hidden = true;
+    fileAddedIndicator.hidden = true;
+    recognizeActionDock.hidden = true;
+    resetPhotoBtn.hidden = true;
+    results.hidden = true;
+
+    cameraBackdrop.style.display = "flex";
+    cameraBackdrop.style.opacity = "1";
+    status.textContent = "";
+
+    startCamera();
+    scannerCamera.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+/* =====================================================
+   ФУНКЦИЯ ДИНАМИЧЕСКОГО РАСЧЕТА И ОТОБРАЖЕНИЯ РЕЗУЛЬТАТОВ (5 СОСТОЯНИЙ)
+   ===================================================== */
+function renderScanResults(data, currentThreshold) {
+    if (!data) return;
+
+    const isAdmin = Boolean(data.is_admin);
+    const allMatches = Array.isArray(data.all_matches) ? data.all_matches : [];
+
+    // Разделение всех кандидатов фонда относительно текущего порога строгости
+    const passedMatches = allMatches.filter(m => m.score >= currentThreshold);
+    const candidateMatches = allMatches.filter(m => m.score < currentThreshold);
+
+    // Определение состояния из 5 обязательных
+    let state = 'no_matches';
+    if (data.state === 'database_empty' || (!allMatches.length && !data.error)) {
+        state = 'database_empty';
+    } else if (data.state === 'search_error' || (data.error && !allMatches.length)) {
+        state = 'search_error';
+    } else if (passedMatches.length > 0) {
+        state = 'passed_matches';
+    } else if (candidateMatches.length > 0) {
+        state = 'candidate_matches';
+    } else {
+        state = 'no_matches';
+    }
+
+    // Заголовок секции результатов
+    if (state === 'passed_matches') {
+        resultTitle.textContent = `Matches above threshold (${currentThreshold}%): ${passedMatches.length} found`;
+    } else if (state === 'candidate_matches') {
+        resultTitle.textContent = `Below threshold (${currentThreshold}%): ${candidateMatches.length} candidates`;
+    } else if (state === 'no_matches') {
+        resultTitle.textContent = 'No convincing matches found';
+    } else if (state === 'database_empty') {
+        resultTitle.textContent = 'Museum collection is empty';
+    } else if (state === 'search_error') {
+        resultTitle.textContent = 'Search failed due to an error';
+    }
+
+    let bannerHtml = '';
+    if (state === 'passed_matches') {
+        bannerHtml = `
+            <div class="result-state-banner state-passed">
+                <span>✓</span>
+                <div>
+                    <strong>Match cleared the selected threshold (${currentThreshold}%)</strong>
+                    <div style="font-size:11px;font-weight:400;margin-top:2px;">
+                        Found ${passedMatches.length} exhibit(s) exceeding ${currentThreshold}% similarity.
+                    </div>
+                </div>
+            </div>
+        `;
+    } else if (state === 'candidate_matches') {
+        bannerHtml = `
+            <div class="result-state-banner state-candidate">
+                <span>◈</span>
+                <div>
+                    <strong>Possible candidates below threshold (${currentThreshold}%)</strong>
+                    <div style="font-size:11px;font-weight:400;margin-top:2px;">
+                        Exhibits scored between 10% and ${currentThreshold - 1}%. Lower the strictness slider to include them.
+                    </div>
+                </div>
+            </div>
+        `;
+    } else if (state === 'no_matches') {
+        bannerHtml = `
+            <div class="result-state-banner state-none">
+                <span>—</span>
+                <div>
+                    <strong>No convincing matches found</strong>
+                    <div style="font-size:11px;font-weight:400;margin-top:2px;">
+                        No exhibits in the collection scored 10% or higher in visual or text similarity.
+                    </div>
+                </div>
+            </div>
+        `;
+    } else if (state === 'database_empty') {
+        bannerHtml = `
+            <div class="result-state-banner state-empty">
+                <span>🏛</span>
+                <div>
+                    <strong>Museum collection is empty</strong>
+                    <div style="font-size:11px;font-weight:400;margin-top:2px;">
+                        No exhibits have been registered yet. Add the first piece through the Keeper panel.
+                    </div>
+                </div>
+            </div>
+        `;
+    } else if (state === 'search_error') {
+        bannerHtml = `
+            <div class="result-state-banner state-error">
+                <span>⚠</span>
+                <div>
+                    <strong>Search failed due to an error</strong>
+                    <div style="font-size:11px;font-weight:400;margin-top:2px;">
+                        ${esc(data.error || 'Could not process the image. Please try a different angle.')}
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    const algoBar = `
+        <div class="algorithm-info-bar">
+            <strong>Matching algorithm:</strong> Gradient dHash (silhouette &amp; edges) + RGB palette comparison. Similarity scores and reasons are calculated mathematically.
+        </div>
+    `;
+
+    // Кураторский черновик атрибуции (Задание 4)
+    let identifiedHtml = "";
+    if (data.identified) {
+        const iden = data.identified;
+        const conf = Math.round(Number(iden.confidence || 0.95) * 100);
+        
+        // 1. Наблюдаемые признаки
+        const obs = Array.isArray(iden.visual_observations) && iden.visual_observations.length
+            ? `<div style="margin:12px 0;">
+                 <small style="color:var(--gold);display:block;margin-bottom:6px;font-size:10px;letter-spacing:.12em;text-transform:uppercase;">👁 1. Observed visual traits (from photo):</small>
+                 <div class="chips">${iden.visual_observations.map(f => `<span class="chip" style="background:#FFFFFF;border:1px solid var(--line);color:var(--text);">✓ ${esc(f)}</span>`).join("")}</div>
+               </div>`
+            : "";
+
+        // 2. Маркировки и логотипы
+        const marks = iden.markings_and_logos
+            ? `<div style="margin:10px 0;padding:8px 12px;border-radius:10px;background:var(--mint-bg);border:1px solid var(--mint-line);font-size:11.5px;color:var(--text);">
+                 <span style="color:var(--mint);font-weight:700;">🏷 2. Markings &amp; logos:</span> ${esc(iden.markings_and_logos)}
+               </div>`
+            : "";
+
+        // 3. Отдельные гипотезы (период, страна, материал, тип)
+        const h = iden.hypotheses || {};
+        const hypParts = [];
+        if (h.release_period) hypParts.push(`Period: <b>${esc(h.release_period)}</b>`);
+        if (h.production_country) hypParts.push(`Country: <b>${esc(h.production_country)}</b>`);
+        if (h.material) hypParts.push(`Material: <b>${esc(h.material)}</b>`);
+        if (h.toy_type) hypParts.push(`Type: <b>${esc(h.toy_type)}</b>`);
+        const hypothesesHtml = hypParts.length
+            ? `<div style="margin:10px 0;padding:8px 12px;border-radius:10px;background:var(--gold-bg);border:1px solid var(--gold-line);font-size:11.5px;color:var(--text);">
+                 <span style="color:var(--gold);font-weight:700;display:block;margin-bottom:4px;">💡 3. Estimated attributes (pending verification):</span>
+                 <div style="display:flex;flex-wrap:wrap;gap:12px;font-size:11px;">${hypParts.join(" · ")}</div>
+               </div>`
+            : "";
+
+        // 4. Не установлено по фото
+        const unids = Array.isArray(iden.unidentified_fields) && iden.unidentified_fields.length
+            ? `<div style="margin:10px 0;padding:8px 12px;border-radius:10px;background:var(--danger-bg);border:1px dashed var(--danger-line);font-size:11px;color:var(--danger);">
+                 <span style="font-weight:700;display:block;margin-bottom:4px;">⚠ 4. Could not determine from photo (requires inspection):</span>
+                 <ul style="margin:0;padding-left:16px;color:var(--text);">${iden.unidentified_fields.map(u => `<li>${esc(u)}</li>`).join("")}</ul>
+               </div>`
+            : "";
+
+        // 5. Источники веб-поиска
+        const sources = Array.isArray(iden.sources) && iden.sources.length
+            ? `<div style="margin:12px 0;">
+                 <small style="color:var(--muted);display:block;margin-bottom:6px;font-size:10px;letter-spacing:.12em;text-transform:uppercase;">🌐 5. Reference sources &amp; catalogs:</small>
+                 <div style="display:flex;flex-direction:column;gap:6px;">
+                   ${iden.sources.map(s => `
+                     <div style="padding:6px 10px;background:#FFFFFF;border:1px solid var(--line);border-radius:8px;font-size:11px;">
+                       <div style="display:flex;justify-content:space-between;align-items:center;">
+                         <a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" style="color:var(--gold);font-weight:600;text-decoration:none;">${esc(s.title)} ↗</a>
+                         <span style="color:var(--muted);font-size:9.5px;">Accessed: ${esc(s.accessed_at || '2026-10-15')}</span>
+                       </div>
+                       ${s.confirms_info ? `<div style="font-size:10px;color:var(--muted);margin-top:2px;">Confirms: ${esc(s.confirms_info)}</div>` : ''}
+                     </div>
+                   `).join("")}
+                 </div>
+               </div>`
+            : "";
+
+        const hasFundMatch = passedMatches.length > 0;
+        const curatorActionDock = isAdmin
+            ? `<div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--line);display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                 <button type="button" class="action-btn" onclick="openScanFundModal()" style="display:inline-flex;align-items:center;gap:8px;padding:11px 20px;font-size:13px;background:var(--text);border:1.5px solid var(--text);color:#FFFFFF;border-radius:99px;cursor:pointer;font-weight:700;">
+                   📦 Внести в базу фонда с этими данными
+                 </button>
+                 <button type="button" class="action-btn" onclick="openScanWishlistModal()" style="display:inline-flex;align-items:center;gap:8px;padding:11px 20px;font-size:13px;background:var(--gold-bg);border:1.5px solid var(--gold-line);color:var(--gold);border-radius:99px;cursor:pointer;font-weight:700;">
+                   🛍 Добавить в закупки
+                 </button>
+                 <button type="button" class="action-btn" onclick="triggerScanResearch(this, true)" style="display:inline-flex;align-items:center;gap:6px;padding:11px 16px;font-size:12px;background:#FFFFFF;border:1px solid var(--line);color:var(--text);border-radius:99px;cursor:pointer;font-weight:600;">
+                   🔄 Обновить поиск в сети
+                 </button>
+               </div>`
+            : "";
+
+        identifiedHtml = `
+            <div class="brand-glass-card" style="padding:22px;border-radius:20px;margin-bottom:22px;background:var(--surface);border:1px solid var(--line);">
+                <div class="brand-glass-sheen" aria-hidden="true"></div>
+                <div class="curator-meta-badge" style="margin-bottom:10px;">
+                    <span class="curator-live-dot" aria-hidden="true"></span>
+                    <span class="curator-depository-tag">RESEARCH ATTRIBUTION · CONFIDENCE ${conf}%</span>
+                </div>
+                <h2 style="font-family:var(--font-serif);font-weight:500;font-size:28px;line-height:1.12;color:var(--text);margin:0 0 6px;">${esc(iden.name)}</h2>
+                <p style="font-size:12.5px;color:var(--muted);margin:0 0 12px;">
+                  <span style="color:var(--gold);font-weight:600;">${esc(iden.brand)}</span> · Artist: <strong style="color:var(--text);">${esc(iden.author)}</strong>
+                </p>
+                ${obs}
+                ${marks}
+                ${hypothesesHtml}
+                ${unids}
+                ${sources}
+                ${curatorActionDock}
+            </div>
+        `;
+    }
+
+    // Рендер карточек, прошедших порог
+    function renderCardsGrid(list, isCandidateList) {
+        if (!list.length) return '';
+        return '<div class="grid">' + list.map(function (match) {
+            const toy = match.toy || {};
+            const score = Math.round(Number(match.score || 0));
+            const image = toy.image_path
+                ? `<img src="/photos/${esc(toy.image_path)}" alt="${esc(toy.name)}" loading="lazy">`
+                : '<div class="photo-placeholder">EXHIBIT PHOTO</div>';
+
+            const adminBadge = isAdmin
+                ? `<div class="admin-curator-dock">
+                     <small>✓ РЕЕСТР: ${esc(toy.hall || 'Хранилище')}</small>
+                     <a href="/admin?edit=${encodeURIComponent(toy.id)}&return=%2Fscan" class="admin-edit-action" target="_blank">✎ Редактировать →</a>
+                   </div>`
+                : '';
+
+            const reasonsHtml = Array.isArray(match.reasons) && match.reasons.length
+                ? `<div class="reasons-tags-row">${match.reasons.map(r => `<span class="reason-tag-chip">${esc(r)}</span>`).join("")}</div>`
+                : '';
+
+            const scoreColor = score >= currentThreshold ? 'var(--mint)' : 'var(--gold)';
+
+            return `
+                <div class="match-card-wrapper">
+                    <a class="toy" href="/toy/${encodeURIComponent(toy.id)}">
+                        <div class="thumb">${image}</div>
+                        <div class="toyinfo">
+                            <small style="color:${scoreColor};font-weight:700;">
+                                ${isAdmin && toy.inventory_number ? `${esc(toy.inventory_number)} · ` : ''}match ${score}% ${isCandidateList ? '(below threshold)' : '✓'}
+                            </small>
+                            <h3>${esc(toy.name)}</h3>
+                            <p>${esc(toy.brand)} · ${esc(toy.height || 'Vinyl')}</p>
+                            ${reasonsHtml}
+                        </div>
+                    </a>
+                    ${adminBadge}
+                </div>
+            `;
+        }).join("") + '</div>';
+    }
+
+    let passedHtml = '';
+    if (passedMatches.length > 0) {
+        passedHtml = `
+            <div class="matches-catalog-section" style="margin-top:14px;">
+                <h4 style="font-size:12px;letter-spacing:.12em;color:var(--mint);text-transform:uppercase;margin:0 0 14px;font-weight:700;">
+                    ✓ Matches above threshold (${currentThreshold}%):
+                </h4>
+                ${renderCardsGrid(passedMatches, false)}
+            </div>
+        `;
+    }
+
+    let candidatesHtml = '';
+    if (candidateMatches.length > 0) {
+        candidatesHtml = `
+            <div class="candidates-subdivision">
+                <div class="candidates-subdivision-head">
+                    <h4>◈ Possible candidates below threshold (${currentThreshold}%):</h4>
+                    <p>Exhibits scored between 10% and ${currentThreshold - 1}%. Lower the slider above to include them.</p>
+                </div>
+                ${renderCardsGrid(candidateMatches, true)}
+            </div>
+        `;
+    }
+
+    let emptyNotice = '';
+    if (state === 'no_matches' && !identifiedHtml) {
+        emptyNotice = `
+            <div class="empty">
+                <p>No matches above 10% similarity were found in the museum collection.</p>
+                ${isAdmin ? '<p class="muted" style="margin-top:10px;">Зарегистрируйте этот экспонат через <a href="/admin/intake" style="color:var(--gold);text-decoration:underline;">Новое поступление</a>.</p>' : ''}
+            </div>
+        `;
+    }
+
+    // Блок решений для Хранителя фонда (если не найдено или для пополнения)
+    let keeperDecisionHtml = '';
+    if (isAdmin) {
+        const isNotFound = (state === 'no_matches');
+        const badgeText = isNotFound ? 'ЭКСПОНАТ НЕ НАЙДЕН В ФОНДЕ' : (passedMatches.length ? 'СВЕРКА ЗАВЕРШЕНА · ЕСТЬ В БАЗЕ' : 'СВЕРКА ЗАВЕРШЕНА · ТОЛЬКО КАНДИДАТЫ');
+        const badgeColor = isNotFound ? 'var(--danger)' : 'var(--mint)';
+        const badgeBg = isNotFound ? 'var(--danger-bg)' : 'var(--mint-bg)';
+        const badgeBorder = isNotFound ? 'var(--danger-line)' : 'var(--mint-line)';
+
+        keeperDecisionHtml = `
+            <div class="keeper-scan-decision-box" style="margin: 18px 0 24px; padding: 22px; background: var(--surface); border: 1px solid var(--line); border-radius: 20px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+                    <span style="font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:${badgeColor}; background:${badgeBg}; border:1px solid ${badgeBorder}; padding:4px 12px; border-radius:99px; display:inline-flex; align-items:center; gap:6px;">
+                        <span style="width:6px; height:6px; border-radius:50%; background:${badgeColor};"></span>
+                        ${badgeText}
+                    </span>
+                    <span style="font-size:12px; color:var(--muted);">Центр обработки экспоната</span>
+                </div>
+                <h3 style="font-family:var(--font-serif); font-size:26px; font-weight:500; line-height:1.15; color:var(--text); margin:0 0 6px;">
+                    ${isNotFound ? 'Игрушка отсутствует в музейной базе' : 'Управление экспонатом фонда'}
+                </h3>
+                <p style="font-size:13px; color:var(--muted); margin:0 0 18px; line-height:1.5;">
+                    ${isNotFound ? 'Среди экспонатов фонда совпадений не обнаружено. Запустите поиск информации в интернете через Gemini и Google Search Grounding для автозаполнения параметров или внесите фигурку в фонд/закупки.' : 'Сверка с коллекцией завершена. Вы можете найти актуальную информацию в интернете, зарегистрировать ещё один экземпляр или добавить позицию в план закупок.'}
+                </p>
+                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap:12px;">
+                    <button type="button" id="triggerWebResearchBtn" onclick="triggerScanResearch()" style="display:flex; align-items:center; gap:12px; padding:14px 18px; background:#FFFFFF; border:1.5px solid var(--lilac-line); border-radius:14px; color:var(--text); cursor:pointer; text-align:left; transition:all .2s ease; min-height:56px;" onmouseover="this.style.background='var(--lilac-bg)'" onmouseout="this.style.background='#FFFFFF'">
+                        <span style="font-size:24px; line-height:1; flex-shrink:0;">🔍</span>
+                        <div>
+                            <div style="font-size:14px; font-weight:700; color:var(--lilac);">Найти в интернете</div>
+                            <div style="font-size:11.5px; color:var(--muted); margin-top:2px;">Поиск по каталогам и автозаполнение</div>
+                        </div>
+                    </button>
+                    <button type="button" onclick="openScanFundModal()" style="display:flex; align-items:center; gap:12px; padding:14px 18px; background:#FFFFFF; border:1.5px solid var(--mint-line); border-radius:14px; color:var(--text); cursor:pointer; text-align:left; transition:all .2s ease; min-height:56px;" onmouseover="this.style.background='var(--mint-bg)'" onmouseout="this.style.background='#FFFFFF'">
+                        <span style="font-size:24px; line-height:1; flex-shrink:0;">📦</span>
+                        <div>
+                            <div style="font-size:14px; font-weight:700; color:var(--mint);">＋ В базу фонда</div>
+                            <div style="font-size:11.5px; color:var(--muted); margin-top:2px;">Поставить на учёт с инв. номером</div>
+                        </div>
+                    </button>
+                    <button type="button" onclick="openScanWishlistModal()" style="display:flex; align-items:center; gap:12px; padding:14px 18px; background:#FFFFFF; border:1.5px solid var(--gold-line); border-radius:14px; color:var(--text); cursor:pointer; text-align:left; transition:all .2s ease; min-height:56px;" onmouseover="this.style.background='var(--gold-bg)'" onmouseout="this.style.background='#FFFFFF'">
+                        <span style="font-size:24px; line-height:1; flex-shrink:0;">🛍</span>
+                        <div>
+                            <div style="font-size:14px; font-weight:700; color:var(--gold);">＋ В закупки</div>
+                            <div style="font-size:11.5px; color:var(--muted); margin-top:2px;">Внести в вишлист на приобретение</div>
+                        </div>
+                    </button>
+                </div>
+                <div id="scanResearchProgressBox" style="display:none; margin-top:14px; padding:14px 18px; border-radius:12px; background:#FFFFFF; border:1px solid var(--lilac-line); font-size:13px; color:var(--text);">
+                    <div style="display:flex; align-items:center; gap:12px;">
+                        <span style="width:18px; height:18px; border:2.5px solid rgba(89,81,166,0.2); border-top-color:var(--lilac); border-radius:50%; animation:spin 0.8s linear infinite; display:inline-block; flex-shrink:0;"></span>
+                        <span id="scanResearchProgressText">Поиск информации в интернете через Gemini и Google Search Grounding…</span>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    body.innerHTML = bannerHtml + algoBar + keeperDecisionHtml + identifiedHtml + passedHtml + candidatesHtml + emptyNotice;
+    results.hidden = false;
+}
+
+/* =====================================================
+   ВЫПОЛНЕНИЕ ПОИСКА В БАЗЕ С ПЕРЕДАЧЕЙ ПОРОГА (10–100)
+   ===================================================== */
+async function executeSearch(file) {
+    if (isSearching) return;
+    isSearching = true;
+
+    window.currentScannedFile = file;
+    window.currentUploadedPhotoPath = null;
+    window.currentScannedIdentified = null;
+
+    searchingOverlay.hidden = false;
+    status.textContent = "Comparing visually against the museum collection…";
+    results.hidden = true;
+
+    takePhotoButton.disabled = true;
+    captureScreenBtn.disabled = true;
+    recognizeButton.disabled = true;
+
+    const currentThreshold = parseInt(thresholdSlider ? thresholdSlider.value : 60, 10) || 60;
+
+    const formData = new FormData();
+    formData.append("photo", file);
+    formData.append("threshold", currentThreshold);
+
+    try {
+        const response = await fetch("/api/scan", {
+            method: "POST",
+            body: formData
+        });
+
+        let data;
+        try {
+            data = await response.json();
+        } catch (jsonErr) {
+            throw new Error("The server returned an invalid response.");
+        }
+
+        if (!response.ok) {
+            throw new Error(data.error || data.message || "Error processing request.");
+        }
+
+        searchingOverlay.hidden = true;
+        status.textContent = data.message || "Collection comparison complete.";
+
+        // Сохраняем результат в сессионном кеше для моментального пересчета бегунком
+        lastScanData = data;
+        window.currentScannedIdentified = data.identified || null;
+        window.currentUploadedPhotoPath = data.photo_path || null;
+
+        // Отрисовка результатов по выбранному порогу
+        renderScanResults(data, currentThreshold);
+
+        results.scrollIntoView({ behavior: "smooth", block: "start" });
+
+    } catch (err) {
+        console.error("SEARCH ERROR:", err);
+        searchingOverlay.hidden = true;
+        status.textContent = err.message || "Connection error. Please try again.";
+        results.hidden = true;
+    } finally {
+        isSearching = false;
+        takePhotoButton.disabled = false;
+        captureScreenBtn.disabled = false;
+        recognizeButton.disabled = false;
+    }
+}
+
+/* =====================================================
+   ЭКРАНИРОВАНИЕ СТРОК
+   ===================================================== */
+function esc(value) {
+    return String(value ?? "").replace(/[&<>"']/g, function (char) {
+        return {
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;"
+        }[char];
+    });
+}
+
+/* =====================================================
+   ЗАПУСК
+   ===================================================== */
+startCamera();
+
+window.addEventListener("pagehide", stopCamera);
+</script>
+
+{% if isAdmin %}
+<!-- Полноэкранное окно «Добавить в закупки» (только для хранителя) -->
+<style>
+.scan-wishlist-fs-modal {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  background: #FFFFFF;
+  z-index: 99999;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  color: var(--text);
+  box-sizing: border-box;
+}
+.scan-wishlist-fs-modal[hidden] {
+  display: none !important;
+}
+.scan-wl-header {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--line);
+  padding-top: max(10px, env(safe-area-inset-top, 0px));
+}
+.scan-wl-header-inner {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.scan-wl-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: 1.5px solid var(--text);
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 500;
+  padding: 8px 16px;
+  border-radius: 99px;
+  cursor: pointer;
+  min-height: 44px;
+  flex-shrink: 0;
+  transition: background .18s, color .18s;
+}
+.scan-wl-back-btn:hover {
+  background: var(--text);
+  color: #FFFFFF;
+}
+.scan-wl-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 24px;
+  font-weight: 500;
+  color: var(--text);
+  text-align: center;
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.scan-wl-close-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--text);
+  font-size: 18px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background .18s, color .18s;
+}
+.scan-wl-close-btn:hover {
+  background: var(--text);
+  border-color: var(--text);
+  color: #FFFFFF;
+}
+.scan-wl-container {
+  width: 100%;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 24px 18px calc(48px + env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
+}
+.scan-wl-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+.scan-wl-grid-price {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+.scan-wl-input,
+.scan-wl-select,
+.scan-wl-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--text);
+  font-size: 15px;
+  min-height: 48px;
+  padding: 12px 14px;
+  font-family: inherit;
+}
+.scan-wl-input:focus,
+.scan-wl-select:focus,
+.scan-wl-textarea:focus {
+  outline: none;
+  border-color: var(--text);
+  background: #FFFFFF;
+}
+.scan-wl-select {
+  background-color: var(--surface);
+}
+.scan-wl-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 640px) {
+  .scan-wl-grid-2,
+  .scan-wl-grid-price {
+    grid-template-columns: 1fr !important;
+    gap: 14px !important;
+  }
+  .scan-wl-actions {
+    flex-direction: column-reverse;
+    width: 100%;
+    gap: 10px;
+  }
+  .scan-wl-actions button {
+    width: 100%;
+    min-height: 50px;
+    font-size: 16px;
+  }
+}
+</style>
+
+<div id="scanWishlistModal" class="scan-wishlist-fs-modal" hidden style="display:none;" role="dialog" aria-modal="true">
+  <header class="scan-wl-header">
+    <div class="scan-wl-header-inner">
+      <button type="button" class="scan-wl-back-btn" onclick="closeScanWishlistModal()" aria-label="Назад">
+        <span>←</span>
+        <span>Назад</span>
+      </button>
+      <h2 class="scan-wl-title">🛍 Добавить в закупки фонда</h2>
+      <button type="button" class="scan-wl-close-btn" onclick="closeScanWishlistModal()" aria-label="Закрыть" title="Закрыть (Esc)">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <div style="flex: 1; width: 100%;">
+    <div class="scan-wl-container">
+      <form id="scanWishlistForm" onsubmit="handleScanWishlistSubmit(event)">
+        <!-- Панель интернет-исследования для закупок -->
+        <div class="modal-research-dock" style="margin-bottom: 18px; padding: 14px 18px; border-radius: 14px; background: var(--gold-bg); border: 1px solid var(--gold-line); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+          <div>
+            <div style="font-size: 11px; font-weight: 700; color: var(--gold); text-transform: uppercase; letter-spacing: .1em;">
+              🌐 Интернет-поиск цены и данных (Google + Gemini)
+            </div>
+            <div id="swResearchHint" style="font-size: 12px; color: var(--muted); margin-top: 2px;">
+              Нажмите для автоматического поиска названия, серии, цены и ссылки в сети
+            </div>
+          </div>
+          <button type="button" id="swResearchBtn" onclick="runModalResearch('wishlist')" style="display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; background: var(--text); color: #FFFFFF; border: 1.5px solid var(--text); border-radius: 99px; font-size: 13px; font-weight: 700; cursor: pointer; transition: all .2s ease;">
+            <span>🔍</span> <span id="swResearchBtnText">Найти инфо в интернете</span>
+          </button>
+        </div>
+
+        <div style="margin-bottom: 16px;">
+          <label style="display:block;font-size:13px;font-weight:600;color:var(--text);margin-bottom:8px;">Название экспоната *</label>
+          <input type="text" id="swTitle" name="title" required class="scan-wl-input" placeholder="Название фигурки">
+        </div>
+
+        <div class="scan-wl-grid-2">
+          <div>
+            <label style="display:block;font-size:13px;font-weight:600;color:var(--text);margin-bottom:8px;">Бренд / Производитель</label>
+            <input type="text" id="swBrand" name="brand" class="scan-wl-input" placeholder="POP MART, KAWS...">
+          </div>
+          <div>
+            <label style="display:block;font-size:13px;font-weight:600;color:var(--text);margin-bottom:8px;">Серия</label>
+            <input type="text" id="swSeries" name="series" class="scan-wl-input" placeholder="Space Molly, Bearbrick...">
+          </div>
+        </div>
+
+        <div class="scan-wl-grid-price">
+          <div>
+            <label style="display:block;font-size:13px;font-weight:600;color:var(--text);margin-bottom:8px;">Ориентировочная цена</label>
+            <input type="number" id="swPrice" name="price" step="any" placeholder="0" class="scan-wl-input">
+          </div>
+          <div>
+            <label style="display:block;font-size:13px;font-weight:600;color:var(--text);margin-bottom:8px;">Валюта</label>
+            <select id="swCurrency" name="currency" class="scan-wl-select">
+              <option value="USD">USD ($)</option>
+              <option value="RUB">RUB (₽)</option>
+              <option value="EUR">EUR (€)</option>
+              <option value="CNY">CNY (¥)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="scan-wl-grid-2">
+          <div>
+            <label style="display:block;font-size:13px;font-weight:600;color:var(--text);margin-bottom:8px;">Приоритет</label>
+            <select id="swPriority" name="priority" class="scan-wl-select">
+              <option value="high">🔥 Высокий</option>
+              <option value="medium" selected>◈ Средний</option>
+              <option value="low">⚪ Низкий</option>
+            </select>
+          </div>
+          <div>
+            <label style="display:block;font-size:13px;font-weight:600;color:var(--text);margin-bottom:8px;">Статус</label>
+            <select id="swStatus" name="status" class="scan-wl-select">
+              <option value="searching" selected>🔍 В поиске</option>
+              <option value="negotiating">💬 Переговоры</option>
+              <option value="bought">✓ Куплено</option>
+              <option value="rejected">✕ Отклонено</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="margin-bottom: 16px;">
+          <label style="display:block;font-size:13px;font-weight:600;color:var(--text);margin-bottom:8px;">Ссылка на продавца / лот (URL)</label>
+          <input type="url" id="swSellerUrl" name="seller_url" placeholder="https://..." class="scan-wl-input">
+        </div>
+
+        <div style="margin-bottom: 16px; padding: 16px; border-radius: 16px; background: var(--surface); border: 1.5px dashed var(--line);">
+          <label style="display:block;font-size:13px;font-weight:600;color:var(--text);margin-bottom:8px;">Фотография (из сканера)</label>
+          <div style="display:flex;gap:14px;align-items:center;">
+            <div id="swPhotoPreview" style="width:76px;height:76px;border-radius:12px;background:#FFFFFF;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;">
+              <span style="font-size:24px;color:var(--muted);">📷</span>
+            </div>
+            <div style="flex:1;">
+              <input type="text" id="swPhotoPath" name="photo_path" readonly placeholder="Путь к фото на сервере" style="width:100%;box-sizing:border-box;padding:8px 12px;background:#FFFFFF;border:1px solid var(--line);border-radius:10px;color:var(--muted);font-size:13px;">
+              <small id="swPhotoUploadStatus" style="display:block;margin-top:4px;font-size:12px;color:var(--mint);"></small>
+            </div>
+          </div>
+        </div>
+
+        <div style="margin-bottom: 16px;">
+          <label style="display:block;font-size:13px;font-weight:600;color:var(--text);margin-bottom:8px;">Внутренняя заметка</label>
+          <textarea id="swNote" name="note" rows="3" placeholder="Где найдено, состояние, особенности..." class="scan-wl-textarea" style="min-height:86px;resize:vertical;"></textarea>
+        </div>
+
+        <div id="swError" style="display:none;color:var(--danger);font-size:13px;margin-bottom:14px;padding:10px 14px;background:var(--danger-bg);border:1px solid var(--danger-line);border-radius:10px;"></div>
+
+        <div class="scan-wl-actions">
+          <button type="button" onclick="closeScanWishlistModal()" style="padding:12px 24px;border-radius:99px;border:1.5px solid var(--text);background:transparent;color:var(--text);cursor:pointer;font-size:15px;font-weight:600;min-height:48px;">Отмена</button>
+          <button type="submit" id="swSubmitBtn" style="padding:12px 28px;border-radius:99px;border:1.5px solid var(--text);background:var(--text);color:#FFFFFF;font-weight:700;cursor:pointer;font-size:15px;min-height:48px;">Сохранить в закупки</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Полноэкранное окно «Добавить в базу фонда» (только для хранителя) -->
+<div id="scanFundModal" class="scan-wishlist-fs-modal" hidden style="display:none;" role="dialog" aria-modal="true">
+  <header class="scan-wl-header">
+    <div class="scan-wl-header-inner">
+      <button type="button" class="scan-wl-back-btn" onclick="closeScanFundModal()" aria-label="Назад">
+        <span>←</span>
+        <span>Назад</span>
+      </button>
+      <h2 class="scan-wl-title">📦 Добавить в реестр фонда</h2>
+      <button type="button" class="scan-wl-close-btn" onclick="closeScanFundModal()" aria-label="Закрыть" title="Закрыть (Esc)">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <div style="flex: 1; width: 100%;">
+    <div class="scan-wl-container">
+      <form id="scanFundForm" onsubmit="handleScanFundSubmit(event)">
+        <!-- Панель интернет-исследования для фонда -->
+        <div class="modal-research-dock" style="margin-bottom: 18px; padding: 14px 18px; border-radius: 14px; background: var(--mint-bg); border: 1px solid var(--mint-line); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+          <div>
+            <div style="font-size: 11px; font-weight: 700; color: var(--mint); text-transform: uppercase; letter-spacing: .1em;">
+              🌐 Интернет-атрибуция (Google + Gemini AI)
+            </div>
+            <div id="sfResearchHint" style="font-size: 12px; color: var(--muted); margin-top: 2px;">
+              Автоматический поиск по каталогам и автозаполнение всех полей паспорта
+            </div>
+          </div>
+          <button type="button" id="sfResearchBtn" onclick="runModalResearch('fund')" style="display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; background: var(--text); color: #FFFFFF; border: 1.5px solid var(--text); border-radius: 99px; font-size: 13px; font-weight: 700; cursor: pointer; transition: all .2s ease;">
+            <span>🔍</span> <span id="sfResearchBtnText">Найти инфо в интернете</span>
+          </button>
+        </div>
+
+        <!-- Инвентарный номер и зал фонда -->
+        <div class="scan-wl-grid-2">
+          <div>
+            <label style="display:block;font-size:13px;font-weight:600;color:var(--text);margin-bottom:8px;">Инвентарный номер *</label>
+            <input type="text" id="sfInvNum" name="inventory_number" required class="scan-wl-input" value="{{ nextInv or 'PM-TOY-0001' }}">
+          </div>
+          <div>
+            <label style="display:block;font-size:13px;font-weight:600;color:var(--text);margin-bottom:8px;">Зал размещения экспоната *</label>
+            <select id="sfHall" name="hall" class="scan-wl-select">
+              {% if rooms and rooms.length %}
+                {% for room in rooms %}
+                  <option value="{{ room.name }}">{{ room.name }} ({{ room.building }})</option>
+                {% endfor %}
+              {% else %}
+                <option value="Главный зал">Главный зал (Главный павильон)</option>
+              {% endif %}
+            </select>
+          </div>
+        </div>
+
+        <div style="margin-bottom: 16px;">
+          <label style="display:block;font-size:13px;font-weight:600;color:var(--text);margin-bottom:8px;">Название экспоната *</label>
+          <input type="text" id="sfName" name="name" required class="scan-wl-input" placeholder="Название фигурки">
+        </div>
+
+        <div class="scan-wl-grid-2">
+          <div>
+            <label style="display:block;font-size:13px;font-weight:600;color:var(--text);margin-bottom:8px;">Бренд / Производитель</label>
+            <input type="text" id="sfBrand" name="brand" class="scan-wl-input" placeholder="POP MART, KAWS, Bearbrick...">
+          </div>
+          <div>
+            <label style="display:block;font-size:13px;font-weight:600;color:var(--text);margin-bottom:8px;">Серия / Линейка</label>
+            <input type="text" id="sfSeries" name="series" class="scan-wl-input" placeholder="Space Molly, MEGA Collection...">
+          </div>
+        </div>
+
+        <div class="scan-wl-grid-2">
+          <div>
+            <label style="display:block;font-size:13px;font-weight:600;color:var(--text);margin-bottom:8px;">Автор / Дизайнер</label>
+            <input type="text" id="sfAuthor" name="author" class="scan-wl-input" placeholder="Имя скульптора или автора">
+          </div>
+          <div>
+            <label style="display:block;font-size:13px;font-weight:600;color:var(--text);margin-bottom:8px;">Страна производства</label>
+            <input type="text" id="sfCountry" name="production_country" class="scan-wl-input" placeholder="Китай, Япония, США...">
+          </div>
+        </div>
+
+        <div class="scan-wl-grid-2">
+          <div>
+            <label style="display:block;font-size:13px;font-weight:600;color:var(--text);margin-bottom:8px;">Материал</label>
+            <input type="text" id="sfMaterial" name="material" class="scan-wl-input" placeholder="Винил, ABS-пластик, смола...">
+          </div>
+          <div>
+            <label style="display:block;font-size:13px;font-weight:600;color:var(--text);margin-bottom:8px;">Высота / Размер</label>
+            <input type="text" id="sfHeight" name="height" placeholder="70 см / 400%" class="scan-wl-input">
+          </div>
+        </div>
+
+        <div class="scan-wl-grid-2">
+          <div>
+            <label style="display:block;font-size:13px;font-weight:600;color:var(--text);margin-bottom:8px;">Стеллаж / Витрина / Полка</label>
+            <input type="text" id="sfShelf" name="shelf" class="scan-wl-input" placeholder="Витрина 2, полка 3">
+          </div>
+          <div>
+            <label style="display:block;font-size:13px;font-weight:600;color:var(--text);margin-bottom:8px;">Наличие упаковки (коробки)</label>
+            <select id="sfHasBox" name="has_box" class="scan-wl-select">
+              <option value="yes" selected>✓ В оригинальной коробке</option>
+              <option value="no">✕ Без коробки (Loose)</option>
+              <option value="unknown">Не установлено</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="scan-wl-grid-price">
+          <div>
+            <label style="display:block;font-size:13px;font-weight:600;color:var(--text);margin-bottom:8px;">Оценочная / Рыночная стоимость</label>
+            <input type="number" id="sfPrice" name="market_price" step="any" placeholder="0" class="scan-wl-input">
+          </div>
+          <div>
+            <label style="display:block;font-size:13px;font-weight:600;color:var(--text);margin-bottom:8px;">Валюта</label>
+            <select id="sfCurrency" name="currency" class="scan-wl-select">
+              <option value="USD" selected>USD ($)</option>
+              <option value="RUB">RUB (₽)</option>
+              <option value="EUR">EUR (€)</option>
+              <option value="CNY">CNY (¥)</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="margin-bottom: 16px;">
+          <label style="display:block;font-size:13px;font-weight:600;color:var(--text);margin-bottom:8px;">Год выпуска</label>
+          <input type="number" id="sfYear" name="release_year" placeholder="2024" class="scan-wl-input">
+        </div>
+
+        <!-- Фотография экспоната -->
+        <div style="margin-bottom: 16px; padding: 16px; border-radius: 16px; background: var(--surface); border: 1.5px dashed var(--line);">
+          <label style="display:block;font-size:13px;font-weight:600;color:var(--text);margin-bottom:8px;">Фотография экспоната (из сканера)</label>
+          <div style="display:flex;gap:14px;align-items:center;">
+            <div id="sfPhotoPreview" style="width:76px;height:76px;border-radius:12px;background:#FFFFFF;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;">
+              <span style="font-size:24px;color:var(--muted);">📷</span>
+            </div>
+            <div style="flex:1;">
+              <input type="text" id="sfPhotoPath" name="photo_path" readonly placeholder="Путь к фото на сервере" style="width:100%;box-sizing:border-box;padding:8px 12px;background:#FFFFFF;border:1px solid var(--line);border-radius:10px;color:var(--muted);font-size:13px;">
+              <small id="sfPhotoStatus" style="display:block;margin-top:4px;font-size:12px;color:var(--mint);">Снимок из сканера прикреплён</small>
+            </div>
+          </div>
+        </div>
+
+        <div style="margin-bottom: 16px;">
+          <label style="display:block;font-size:13px;font-weight:600;color:var(--text);margin-bottom:8px;">Кураторское описание экспоната</label>
+          <textarea id="sfDescription" name="description" rows="3" placeholder="Описание, провенанс, особенности фигурки..." class="scan-wl-textarea" style="min-height:86px;resize:vertical;"></textarea>
+        </div>
+
+        <div id="sfError" style="display:none;color:var(--danger);font-size:13px;margin-bottom:14px;padding:10px 14px;background:var(--danger-bg);border:1px solid var(--danger-line);border-radius:10px;"></div>
+
+        <div class="scan-wl-actions">
+          <button type="button" onclick="closeScanFundModal()" style="padding:12px 24px;border-radius:99px;border:1.5px solid var(--text);background:transparent;color:var(--text);cursor:pointer;font-size:15px;font-weight:600;min-height:48px;">Отмена</button>
+          <button type="submit" id="sfSubmitBtn" style="padding:12px 28px;border-radius:99px;border:1.5px solid var(--text);background:var(--text);color:#FFFFFF;font-weight:700;cursor:pointer;font-size:15px;min-height:48px;">✓ Внести в базу фонда</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+function ensureScanModalsInBody() {
+    const wlModal = document.getElementById("scanWishlistModal");
+    if (wlModal && wlModal.parentElement !== document.body) {
+        document.body.appendChild(wlModal);
+    }
+    const fundModal = document.getElementById("scanFundModal");
+    if (fundModal && fundModal.parentElement !== document.body) {
+        document.body.appendChild(fundModal);
+    }
+}
+
+function applyIdentifiedToFundForm(iden) {
+    if (!iden) return;
+    const h = iden.hypotheses || {};
+
+    function setValAndPulse(id, val) {
+        const el = document.getElementById(id);
+        if (!el || val === undefined || val === null || val === '') return;
+        el.value = val;
+        el.classList.remove('field-highlight-mint');
+        void el.offsetWidth;
+        el.classList.add('field-highlight-mint');
+    }
+
+    if (iden.name) setValAndPulse('sfName', iden.name);
+    if (iden.brand) setValAndPulse('sfBrand', iden.brand);
+    if (iden.series) setValAndPulse('sfSeries', iden.series);
+    if (iden.author) setValAndPulse('sfAuthor', iden.author);
+    if (iden.production_country || h.production_country) setValAndPulse('sfCountry', iden.production_country || h.production_country);
+    if (iden.material || h.material) setValAndPulse('sfMaterial', iden.material || h.material);
+    if (iden.market_price) setValAndPulse('sfPrice', iden.market_price);
+    if (iden.currency) setValAndPulse('sfCurrency', iden.currency);
+    if (iden.release_year || h.release_year) setValAndPulse('sfYear', iden.release_year || h.release_year);
+    if (iden.height || h.height) setValAndPulse('sfHeight', iden.height || h.height);
+    if (iden.description) setValAndPulse('sfDescription', iden.description);
+}
+
+function applyIdentifiedToWishlistForm(iden) {
+    if (!iden) return;
+
+    function setValAndPulse(id, val) {
+        const el = document.getElementById(id);
+        if (!el || val === undefined || val === null || val === '') return;
+        el.value = val;
+        el.classList.remove('field-highlight-gold');
+        void el.offsetWidth;
+        el.classList.add('field-highlight-gold');
+    }
+
+    if (iden.name) setValAndPulse('swTitle', iden.name);
+    if (iden.brand) setValAndPulse('swBrand', iden.brand);
+    if (iden.series) setValAndPulse('swSeries', iden.series);
+    if (iden.market_price) setValAndPulse('swPrice', iden.market_price);
+    if (iden.currency) setValAndPulse('swCurrency', iden.currency);
+    if (iden.sources && iden.sources[0] && iden.sources[0].url) {
+        setValAndPulse('swSellerUrl', iden.sources[0].url);
+    }
+    const noteParts = [
+        iden.author ? `Автор: ${iden.author}` : '',
+        iden.material ? `Материал: ${iden.material}` : '',
+        iden.release_year ? `Год: ${iden.release_year}` : '',
+        iden.description || ''
+    ].filter(Boolean).join('\n');
+    if (noteParts) setValAndPulse('swNote', noteParts);
+}
+
+async function runModalResearch(targetType) {
+    const isFund = targetType === 'fund';
+    const btn = document.getElementById(isFund ? 'sfResearchBtn' : 'swResearchBtn');
+    const btnText = document.getElementById(isFund ? 'sfResearchBtnText' : 'swResearchBtnText');
+    const hint = document.getElementById(isFund ? 'sfResearchHint' : 'swResearchHint');
+    const errBox = document.getElementById(isFund ? 'sfError' : 'swError');
+
+    if (btn && btn.disabled) return;
+    if (errBox) errBox.style.display = 'none';
+    const photoPath = window.currentUploadedPhotoPath || (isFund ? document.getElementById('sfPhotoPath').value : document.getElementById('swPhotoPath').value);
+    const hintName = isFund ? document.getElementById('sfName').value : document.getElementById('swTitle').value;
+    const hintBrand = isFund ? document.getElementById('sfBrand').value : document.getElementById('swBrand').value;
+    const hintSeries = isFund ? document.getElementById('sfSeries').value : document.getElementById('swSeries').value;
+    const currentResearchKey = [photoPath || (window.currentScannedFile ? `${window.currentScannedFile.name}:${window.currentScannedFile.size}` : ''), hintName.trim(), hintBrand.trim(), hintSeries.trim()].join('|');
+    const isFreshRetry = Boolean(btn && btn.dataset.lastResearchKey && btn.dataset.lastResearchKey === currentResearchKey);
+    if (btn) btn.disabled = true;
+    if (btnText) btnText.textContent = 'Поиск данных…';
+    if (hint) hint.innerHTML = '⏳ <span style="color:var(--lilac);font-weight:600;">Определяем игрушку и ищем сведения о релизе и цене…</span>';
+
+    try {
+        const previousGuess = window.currentScannedIdentified?.name || '';
+
+        let res;
+        if (photoPath) {
+            res = await fetch('/api/scan/research', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json'
+                },
+                body: JSON.stringify({
+                    photo_path: photoPath,
+                    name: hintName,
+                    brand: hintBrand,
+                    series: hintSeries,
+                    fresh_retry: isFreshRetry,
+                    previous_guess: isFreshRetry ? previousGuess : ''
+                })
+            });
+            if (res.status === 400 && window.currentScannedFile) {
+                const fd = new FormData();
+                fd.append('photo', window.currentScannedFile);
+                if (hintName) fd.append('name', hintName);
+                if (hintBrand) fd.append('brand', hintBrand);
+                if (hintSeries) fd.append('series', hintSeries);
+                if (isFreshRetry) {
+                    fd.append('fresh_retry', '1');
+                    if (previousGuess) fd.append('previous_guess', previousGuess);
+                }
+                res = await fetch('/api/scan/research', {
+                    method: 'POST',
+                    body: fd
+                });
+            }
+        } else if (window.currentScannedFile) {
+            const fd = new FormData();
+            fd.append('photo', window.currentScannedFile);
+            if (hintName) fd.append('name', hintName);
+            if (hintBrand) fd.append('brand', hintBrand);
+            if (hintSeries) fd.append('series', hintSeries);
+            if (isFreshRetry) {
+                fd.append('fresh_retry', '1');
+                if (previousGuess) fd.append('previous_guess', previousGuess);
+            }
+            res = await fetch('/api/scan/research', {
+                method: 'POST',
+                body: fd
+            });
+        } else {
+            throw new Error('Сделайте снимок или загрузите фото для поиска информации.');
+        }
+
+        const data = await res.json();
+        if (!res.ok || !data.ok || !data.identified) {
+            throw new Error(data.error || 'Не удалось найти информацию в интернете.');
+        }
+
+        const iden = data.identified;
+        window.currentScannedIdentified = iden;
+        if (btn) btn.dataset.lastResearchKey = currentResearchKey;
+
+        const modeNote = iden.search_message ? `<div style="margin-top:4px;font-size:11px;color:var(--muted);">${esc(iden.search_message)}</div>` : '';
+        if (isFund) {
+            applyIdentifiedToFundForm(iden);
+            if (hint) {
+                hint.innerHTML = `<span style="color:var(--mint);font-weight:700;">✓ Данные найдены:</span> ${esc(iden.name || 'Атрибутировано')} · ${esc(iden.brand || '')} · Достоверность: ${Math.round((iden.confidence||0.9)*100)}%${modeNote}`;
+            }
+        } else {
+            applyIdentifiedToWishlistForm(iden);
+            if (hint) {
+                hint.innerHTML = `<span style="color:var(--gold);font-weight:700;">✓ Данные найдены:</span> ${esc(iden.name || 'Атрибутировано')} · ${esc(iden.brand || '')} · Достоверность: ${Math.round((iden.confidence||0.9)*100)}%${modeNote}`;
+            }
+        }
+
+        if (lastScanData) {
+            lastScanData.identified = iden;
+            const currentThreshold = parseInt(thresholdSlider ? thresholdSlider.value : 60, 10) || 60;
+            renderScanResults(lastScanData, currentThreshold);
+        }
+
+    } catch (err) {
+        if (hint) hint.innerHTML = `<span style="color:var(--danger);font-weight:600;">Ошибка: ${esc(err.message || 'Сбой поиска')}</span>`;
+        if (errBox) {
+            errBox.textContent = err.message || 'Ошибка поиска информации.';
+            errBox.style.display = 'block';
+        }
+    } finally {
+        if (btn) btn.disabled = false;
+        if (btnText) btnText.textContent = 'Обновить данные из сети';
+    }
+}
+
+async function triggerScanResearch(clickedBtn = null, isFreshRetry = false) {
+    if (window._scanResearchInFlight) return;
+    window._scanResearchInFlight = true;
+
+    const btn = clickedBtn || document.getElementById('triggerWebResearchBtn');
+    const progBox = document.getElementById('scanResearchProgressBox');
+    const progText = document.getElementById('scanResearchProgressText');
+    const prevBtnText = clickedBtn ? clickedBtn.textContent : null;
+    const previousGuess = window.currentScannedIdentified?.name || '';
+
+    if (btn) btn.disabled = true;
+    if (clickedBtn) clickedBtn.textContent = '⏳ Идёт поиск…';
+    if (progBox) progBox.style.display = 'block';
+    if (progText) progText.textContent = 'Идёт атрибуция и поиск информации (Gemini AI)…';
+
+    try {
+        let res;
+        if (window.currentUploadedPhotoPath) {
+            res = await fetch('/api/scan/research', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json'
+                },
+                body: JSON.stringify({
+                    photo_path: window.currentUploadedPhotoPath,
+                    fresh_retry: Boolean(isFreshRetry),
+                    previous_guess: isFreshRetry ? previousGuess : ''
+                })
+            });
+            if (res.status === 400 && window.currentScannedFile) {
+                const fd = new FormData();
+                fd.append('photo', window.currentScannedFile);
+                if (isFreshRetry) {
+                    fd.append('fresh_retry', '1');
+                    if (previousGuess) fd.append('previous_guess', previousGuess);
+                }
+                res = await fetch('/api/scan/research', {
+                    method: 'POST',
+                    body: fd
+                });
+            }
+        } else if (window.currentScannedFile) {
+            const fd = new FormData();
+            fd.append('photo', window.currentScannedFile);
+            if (isFreshRetry) {
+                fd.append('fresh_retry', '1');
+                if (previousGuess) fd.append('previous_guess', previousGuess);
+            }
+            res = await fetch('/api/scan/research', {
+                method: 'POST',
+                body: fd
+            });
+        } else {
+            throw new Error('Сначала сделайте снимок или загрузите фото.');
+        }
+
+        const data = await res.json();
+        if (!res.ok || !data.ok || !data.identified) {
+            throw new Error(data.error || 'Не удалось найти информацию в интернете.');
+        }
+
+        window.currentScannedIdentified = data.identified;
+        if (lastScanData) {
+            lastScanData.identified = data.identified;
+        }
+
+        const currentThreshold = parseInt(thresholdSlider ? thresholdSlider.value : 60, 10) || 60;
+        renderScanResults(lastScanData || { is_admin: true, all_matches: [], identified: data.identified }, currentThreshold);
+
+        const idenEl = document.querySelector('.brand-glass-card');
+        if (idenEl) idenEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+    } catch (err) {
+        if (progText) progText.textContent = 'Ошибка: ' + (err.message || 'Сбой поиска.');
+        if (clickedBtn && prevBtnText !== null) clickedBtn.textContent = '⚠ ' + (err.message || 'Сбой поиска').slice(0, 60);
+        setTimeout(() => {
+            if (btn) btn.disabled = false;
+            if (clickedBtn && prevBtnText !== null) clickedBtn.textContent = prevBtnText;
+        }, 2500);
+    } finally {
+        window._scanResearchInFlight = false;
+    }
+}
+
+async function openScanWishlistModal() {
+    ensureScanModalsInBody();
+    const modal = document.getElementById("scanWishlistModal");
+    if (!modal) return;
+    const iden = window.currentScannedIdentified || {};
+    const defaultName = window.currentScannedFile ? window.currentScannedFile.name.replace(/\.[^/.]+$/, "").replace(/[_-]/g, " ") : "Желаемая фигурка";
+    document.getElementById("swTitle").value = iden.name || defaultName;
+    document.getElementById("swBrand").value = iden.brand || "";
+    document.getElementById("swSeries").value = iden.series || "";
+    document.getElementById("swPrice").value = iden.market_price || "";
+    document.getElementById("swCurrency").value = iden.currency || "USD";
+    document.getElementById("swPriority").value = "medium";
+    document.getElementById("swStatus").value = "searching";
+    document.getElementById("swSellerUrl").value = (iden.sources && iden.sources[0]) ? iden.sources[0].url : "";
+    document.getElementById("swNote").value = [iden.author ? ("Автор: " + iden.author) : "", iden.description || ""].filter(Boolean).join("\n");
+    document.getElementById("swError").style.display = "none";
+    document.getElementById("swError").textContent = "";
+
+    const preview = document.getElementById("swPhotoPreview");
+    const photoPathInput = document.getElementById("swPhotoPath");
+    const uploadStatus = document.getElementById("swPhotoUploadStatus");
+    photoPathInput.value = window.currentUploadedPhotoPath || "";
+
+    if (window.currentUploadedPhotoPath) {
+        preview.innerHTML = `<img src="/photos/${window.currentUploadedPhotoPath}" style="max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;padding:4px;box-sizing:border-box;">`;
+        uploadStatus.textContent = "✓ Фото из сканера прикреплено к закупке";
+    } else if (window.currentScannedFile) {
+        try {
+            preview.innerHTML = `<img src="${URL.createObjectURL(window.currentScannedFile)}" style="max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;padding:4px;box-sizing:border-box;">`;
+            uploadStatus.textContent = "Снимок готов";
+        } catch (_) {}
+    }
+
+    if (iden.name) {
+        applyIdentifiedToWishlistForm(iden);
+    }
+
+    modal.hidden = false;
+    modal.style.display = "flex";
+    document.body.style.overflow = "hidden";
+    modal.scrollTop = 0;
+}
+
+function closeScanWishlistModal() {
+    const modal = document.getElementById("scanWishlistModal");
+    if (modal) {
+        modal.hidden = true;
+        modal.style.display = "none";
+    }
+    document.body.style.overflow = "";
+}
+
+function openScanFundModal() {
+    ensureScanModalsInBody();
+    const modal = document.getElementById("scanFundModal");
+    if (!modal) return;
+
+    const iden = window.currentScannedIdentified || {};
+    const h = iden.hypotheses || {};
+    const defaultName = window.currentScannedFile ? window.currentScannedFile.name.replace(/\.[^/.]+$/, "").replace(/[_-]/g, " ") : "Новый экспонат";
+
+    document.getElementById("sfName").value = iden.name || defaultName;
+    document.getElementById("sfBrand").value = iden.brand || "Designer Toy";
+    document.getElementById("sfSeries").value = iden.series || "";
+    document.getElementById("sfAuthor").value = iden.author || "";
+    if (document.getElementById("sfCountry")) {
+        document.getElementById("sfCountry").value = iden.production_country || h.production_country || "Китай";
+    }
+    document.getElementById("sfMaterial").value = iden.material || h.material || "Дизайнерский винил";
+    document.getElementById("sfShelf").value = "";
+    document.getElementById("sfHasBox").value = "yes";
+    document.getElementById("sfPrice").value = iden.market_price || "";
+    document.getElementById("sfCurrency").value = iden.currency || "USD";
+    document.getElementById("sfYear").value = iden.release_year || h.release_year || new Date().getFullYear();
+    document.getElementById("sfHeight").value = iden.height || "15 см";
+    document.getElementById("sfDescription").value = iden.description || "Зарегистрировано через визуальный сканер фонда.";
+    document.getElementById("sfError").style.display = "none";
+    document.getElementById("sfError").textContent = "";
+
+    const preview = document.getElementById("sfPhotoPreview");
+    const photoPathInput = document.getElementById("sfPhotoPath");
+    const photoStatus = document.getElementById("sfPhotoStatus");
+    photoPathInput.value = window.currentUploadedPhotoPath || "";
+
+    if (window.currentUploadedPhotoPath) {
+        preview.innerHTML = `<img src="/photos/${window.currentUploadedPhotoPath}" style="max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;padding:4px;box-sizing:border-box;">`;
+        photoStatus.textContent = "✓ Фото из сканера прикреплено к экспонату";
+    } else if (window.currentScannedFile) {
+        try {
+            preview.innerHTML = `<img src="${URL.createObjectURL(window.currentScannedFile)}" style="max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;padding:4px;box-sizing:border-box;">`;
+            photoStatus.textContent = "Снимок готов";
+        } catch (_) {}
+    }
+
+    if (iden.name) {
+        applyIdentifiedToFundForm(iden);
+    }
+
+    modal.hidden = false;
+    modal.style.display = "flex";
+    document.body.style.overflow = "hidden";
+    modal.scrollTop = 0;
+}
+
+function closeScanFundModal() {
+    const modal = document.getElementById("scanFundModal");
+    if (modal) {
+        modal.hidden = true;
+        modal.style.display = "none";
+    }
+    document.body.style.overflow = "";
+}
+
+window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+        const wlModal = document.getElementById("scanWishlistModal");
+        if (wlModal && !wlModal.hidden && wlModal.style.display !== "none") {
+            closeScanWishlistModal();
+        }
+        const fundModal = document.getElementById("scanFundModal");
+        if (fundModal && !fundModal.hidden && fundModal.style.display !== "none") {
+            closeScanFundModal();
+        }
+    }
+});
+
+async function handleScanWishlistSubmit(e) {
+    e.preventDefault();
+    const btn = document.getElementById("swSubmitBtn");
+    const errBox = document.getElementById("swError");
+    errBox.style.display = "none";
+    btn.disabled = true;
+    btn.textContent = "Сохранение…";
+
+    const payload = {
+        title: document.getElementById("swTitle").value.trim(),
+        brand: document.getElementById("swBrand").value.trim(),
+        series: document.getElementById("swSeries").value.trim(),
+        price: document.getElementById("swPrice").value.trim(),
+        currency: document.getElementById("swCurrency").value,
+        priority: document.getElementById("swPriority").value,
+        status: document.getElementById("swStatus").value,
+        seller_url: document.getElementById("swSellerUrl").value.trim(),
+        photo_path: document.getElementById("swPhotoPath").value.trim(),
+        note: document.getElementById("swNote").value.trim()
+    };
+
+    try {
+        const res = await fetch("/admin/wishlist", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) {
+            throw new Error(data.error || "Не удалось сохранить запись в закупки");
+        }
+        closeScanWishlistModal();
+        const notifyEl = document.createElement("div");
+        notifyEl.style.cssText = "position:fixed;bottom:calc(78px + env(safe-area-inset-bottom, 0px));left:50%;transform:translateX(-50%);background:#FFFFFF;border:1.5px solid var(--text);color:var(--text);padding:16px 20px;border-radius:18px;box-shadow:var(--shadow-modal);z-index:99999;max-width:calc(100% - 24px);width:440px;box-sizing:border-box;display:flex;flex-direction:column;gap:10px;";
+        notifyEl.innerHTML = `
+            <div style="display:flex;align-items:center;gap:8px;color:var(--gold);font-weight:700;font-size:14px;">
+                <span>✓</span> Игрушка «${esc(payload.title)}» добавлена в закупки!
+            </div>
+            <div style="font-size:12px;color:var(--muted);">Позиция внесена в вишлист фонда и доступна в общем списке закупок.</div>
+            <div style="display:flex;gap:8px;margin-top:4px;">
+                <a href="/admin/wishlist" style="flex:1;text-align:center;padding:8px 14px;background:var(--text);color:#FFFFFF;border-radius:99px;font-weight:700;font-size:12.5px;text-decoration:none;">Открыть Закупки</a>
+                <button type="button" onclick="this.closest('div').parentElement.remove()" style="padding:8px 14px;background:transparent;color:var(--text);border:1.5px solid var(--text);border-radius:99px;font-weight:600;font-size:12.5px;cursor:pointer;">Закрыть</button>
+            </div>
+        `;
+        document.body.appendChild(notifyEl);
+        setTimeout(() => notifyEl.remove(), 7000);
+    } catch (err) {
+        errBox.textContent = err.message || "Ошибка при сохранении";
+        errBox.style.display = "block";
+    } finally {
+        btn.disabled = false;
+        btn.textContent = "Сохранить в закупки";
+    }
+}
+
+async function handleScanFundSubmit(e) {
+    e.preventDefault();
+    const btn = document.getElementById("sfSubmitBtn");
+    const errBox = document.getElementById("sfError");
+    errBox.style.display = "none";
+    btn.disabled = true;
+    btn.textContent = "Внесение в базу…";
+
+    const payload = {
+        inventory_number: document.getElementById("sfInvNum").value.trim(),
+        hall: document.getElementById("sfHall").value.trim(),
+        name: document.getElementById("sfName").value.trim(),
+        brand: document.getElementById("sfBrand").value.trim(),
+        series: document.getElementById("sfSeries").value.trim(),
+        author: document.getElementById("sfAuthor").value.trim(),
+        production_country: document.getElementById("sfCountry") ? document.getElementById("sfCountry").value.trim() : "",
+        material: document.getElementById("sfMaterial").value.trim(),
+        shelf: document.getElementById("sfShelf").value.trim(),
+        has_box: document.getElementById("sfHasBox").value,
+        market_price: document.getElementById("sfPrice").value.trim(),
+        currency: document.getElementById("sfCurrency").value,
+        release_year: document.getElementById("sfYear").value.trim(),
+        height: document.getElementById("sfHeight").value.trim(),
+        photo_path: document.getElementById("sfPhotoPath").value.trim(),
+        description: document.getElementById("sfDescription").value.trim()
+    };
+
+    try {
+        const res = await fetch("/api/admin/quick-add-toy", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+            throw new Error(data.error || "Не удалось сохранить экспонат в базу фонда");
+        }
+        closeScanFundModal();
+
+        const toy = data.toy || {};
+        const notifyEl = document.createElement("div");
+        notifyEl.style.cssText = "position:fixed;bottom:calc(78px + env(safe-area-inset-bottom, 0px));left:50%;transform:translateX(-50%);background:#FFFFFF;border:1.5px solid var(--text);color:var(--text);padding:16px 22px;border-radius:18px;box-shadow:var(--shadow-modal);z-index:99999;max-width:calc(100% - 24px);width:480px;box-sizing:border-box;display:flex;flex-direction:column;gap:10px;";
+        notifyEl.innerHTML = `
+            <div style="display:flex;align-items:center;gap:8px;color:var(--mint);font-weight:700;font-size:14px;">
+                <span>✓</span> Экспонат «${esc(toy.name)}» (${esc(toy.inventory_number)}) внесен в базу фонда!
+            </div>
+            <div style="font-size:12px;color:var(--muted);">Экспонат зарегистрирован в зале «${esc(toy.hall || 'Главный зал')}» и поставлен на инвентарный учет.</div>
+            <div style="display:flex;gap:8px;margin-top:4px;">
+                <a href="/toy/${encodeURIComponent(toy.id)}" style="flex:1;text-align:center;padding:8px 14px;background:var(--text);color:#FFFFFF;border-radius:99px;font-weight:700;font-size:12.5px;text-decoration:none;">Открыть паспорт</a>
+                <a href="/admin" style="padding:8px 14px;background:transparent;color:var(--text);border:1.5px solid var(--text);border-radius:99px;font-weight:600;font-size:12.5px;text-decoration:none;">В реестр</a>
+            </div>
+        `;
+        document.body.appendChild(notifyEl);
+        setTimeout(() => notifyEl.remove(), 7000);
+
+    } catch (err) {
+        errBox.textContent = err.message || "Ошибка при сохранении";
+        errBox.style.display = "block";
+    } finally {
+        btn.disabled = false;
+        btn.textContent = "✓ Внести в базу фонда";
+    }
+}
+</script>
+{% endif %}
+
+{% endblock %}

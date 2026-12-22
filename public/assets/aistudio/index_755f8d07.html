@@ -1,0 +1,648 @@
+{% extends "base.html" %}
+{% block title %}Popov Toy Museum · Главная витрина арт-коллекции{% endblock %}
+
+{% block content %}
+<section class="hero-g">
+  <div class="hg-blur" aria-hidden="true"></div>
+  <div class="hg-stage">
+    <img class="hg-img" src="/static/images/rooms/card_all_collection.jpg?v=2" alt="Зал Popov Toy Museum: пять экспонатов на постаментах" fetchpriority="high">
+    <div class="hg-head">
+      <p class="hg-side hg-tag">Museum of contemporary<br>designer toys &amp; art sculptures</p>
+      <h1 class="hg-title">Popov Toy Museum</h1>
+      <p class="hg-side hg-r">15&nbsp;000+</p>
+    </div>
+    {% import "_hero_paths.html" as hp %}
+    {# Экспонаты на фото зала. Новый экспонат: добавить id в tools/make_outline.py и строку сюда. brand пустой = ссылка в общую коллекцию #}
+    {% set hero_toys = [
+      {id:'doll', name:'SKULLPANDA', q:'SKULLPANDA'}, {id:'labubu', name:'Labubu', brand:'Labubu'}, {id:'molly', name:'Space Molly', brand:'Space Molly'}, {id:'fluffy', name:''}, {id:'kaws', name:'KAWS', brand:'KAWS'}
+    ] %}
+    <svg class="hg-outlines" viewBox="0 0 1376 768" preserveAspectRatio="none">
+      {% for t in hero_toys %}<a class="hg-pa" data-i="{{ loop.index0 }}" href="{% if t.brand %}/collection?brand={{ t.brand | urlencode }}{% elif t.q %}/collection?q={{ t.q | urlencode }}{% else %}/collection{% endif %}" aria-label="{{ t.name or 'Коллекция' }}"><path d="{{ hp.paths[t.id] }}"/></a>{% endfor %}
+    </svg>
+    {% for t in hero_toys %}<span class="hg-lab" data-i="{{ loop.index0 }}" style="left:{{ hp.labels[t.id][0] }}%;top:{{ hp.labels[t.id][1] }}%">{% if t.name %}{{ t.name }}{% if t.brand %}<small>{{ brand_counts.get(t.brand, 0) }} шт.</small>{% endif %}{% else %}В коллекцию{% endif %}</span>{% endfor %}
+    <a class="hg-all" href="/collection">В коллекцию</a>
+  </div>
+</section>
+<!-- Верхняя шапка витрины музея: Манифест + Сканер экспонатов -->
+<section class="home-intro-ref home-intro-with-manifest">
+  <div class="curator-quote-card home-header-manifest">
+    <div class="quote-sign" aria-hidden="true">“</div>
+    <blockquote class="quote-content">
+      <p class="quote-phrase">«Игрушка — это овеществленная память эпохи: в ней история культуры, дизайна и человеческих чувств запечатлена искреннее и долговечнее любых летописей.»</p>
+      <footer class="quote-byline">Кураторский манифест Popov Toy Museum · Живая история арт-винила</footer>
+    </blockquote>
+  </div>
+
+  <a class="photo-search-btn-ref" href="/scan" title="Сканировать экспонат">
+    <div class="camera-icon-ref">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+        <circle cx="12" cy="13" r="4"/>
+      </svg>
+    </div>
+    <span>Сканер экспонатов</span>
+  </a>
+</section>
+
+<!-- Поле поиска -->
+<div style="position: relative; margin-bottom: 22px;">
+  <form class="search-bar-ref" action="/collection" method="get" style="margin-bottom: 0;">
+    <span class="search-glass-ref">⌕</span>
+    <input
+      name="q"
+      id="homeSearchInput"
+      value="{{ q or '' }}"
+      placeholder="Поиск по названию, бренду или номеру..."
+      autocomplete="off"
+      aria-label="Поиск по коллекции"
+      oninput="handleHomeSearchInput(this.value)"
+    >
+    <button type="submit" class="search-filter-icon" aria-label="Найти в коллекции" title="Найти в коллекции">
+      <svg viewBox="0 0 20 20" fill="currentColor">
+        <path d="M3 4a1 1 0 011-1h12a1 1 0 011 1v2a1 1 0 01-.293.707L12 11.414V16a1 1 0 01-.553.894l-2 1A1 1 0 018 17v-5.586L3.293 6.707A1 1 0 013 6V4z"/>
+      </svg>
+    </button>
+  </form>
+  <div id="homeSearchSuggestions" class="search-live-suggestions" style="display: none;"></div>
+</div>
+
+<script>
+  let homeSearchTimer = null;
+  async function handleHomeSearchInput(val) {
+    clearTimeout(homeSearchTimer);
+    const container = document.getElementById('homeSearchSuggestions');
+    if (!container) return;
+    
+    const q = val.trim();
+    if (q.length < 2) {
+      container.style.display = 'none';
+      container.innerHTML = '';
+      return;
+    }
+
+    // Show loading spinner & skeleton screen immediately
+    container.innerHTML = `
+      <div class="suggestions-loading-state">
+        <div class="suggestions-loading-header">
+          <div class="suggestions-spinner"></div>
+          <span>Поиск в музейном фонде…</span>
+        </div>
+        <div class="suggestion-skeleton-item">
+          <div class="suggestion-skeleton-thumb"></div>
+          <div class="suggestion-skeleton-lines">
+            <div class="skeleton-line" style="width: 70%; height: 12px;"></div>
+            <div class="skeleton-line" style="width: 45%; height: 9px;"></div>
+          </div>
+        </div>
+        <div class="suggestion-skeleton-item">
+          <div class="suggestion-skeleton-thumb"></div>
+          <div class="suggestion-skeleton-lines">
+            <div class="skeleton-line" style="width: 85%; height: 12px;"></div>
+            <div class="skeleton-line" style="width: 35%; height: 9px;"></div>
+          </div>
+        </div>
+        <div class="suggestion-skeleton-item">
+          <div class="suggestion-skeleton-thumb"></div>
+          <div class="suggestion-skeleton-lines">
+            <div class="skeleton-line" style="width: 55%; height: 12px;"></div>
+            <div class="skeleton-line" style="width: 50%; height: 9px;"></div>
+          </div>
+        </div>
+      </div>
+    `;
+    container.style.display = 'flex';
+
+    homeSearchTimer = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/search/suggestions?q=${encodeURIComponent(q)}`);
+        const data = await res.json();
+        if (data && data.suggestions && data.suggestions.length > 0) {
+          container.innerHTML = data.suggestions.map(t => `
+            <a href="/toy/${t.id}" class="suggestion-item">
+              <div class="sugg-thumb">
+                ${t.image_path ? `<img src="/photos/${t.image_path}" style="width:100%;height:100%;object-fit:cover;" loading="lazy">` : '<span>🧸</span>'}
+              </div>
+              <div style="flex:1;min-width:0;">
+                <div style="font-size:12.5px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${t.name || 'Без названия'}</div>
+                <div style="font-size:10.5px;color:var(--mint);">${t.brand || ''}</div>
+              </div>
+            </a>
+          `).join('');
+          container.style.display = 'flex';
+        } else {
+          container.innerHTML = '<div style="padding:14px;text-align:center;font-size:12px;color:#888;">Ничего не найдено в фонде</div>';
+          container.style.display = 'flex';
+        }
+      } catch(e) {
+        container.style.display = 'none';
+      }
+    }, 180);
+  }
+
+  document.addEventListener('click', function(e) {
+    const container = document.getElementById('homeSearchSuggestions');
+    const input = document.getElementById('homeSearchInput');
+    if (container && !container.contains(e.target) && e.target !== input) {
+      container.style.display = 'none';
+    }
+  });
+</script>
+
+
+
+<!-- Карусель брендов: горизонтальная, автопрокрутка, увеличение активной карточки -->
+{% set brand_items = [
+  {
+    name: 'Labubu',
+    genre: 'POP MART',
+    color_rgb: '188, 224, 238',
+    accent: '#236b8e',
+    text_color: '#102836',
+    room_img: '/static/images/brands/room_labubu.jpg'
+  },
+  {
+    name: 'ROBBi',
+    genre: 'Robbi Art',
+    color_rgb: '240, 209, 215',
+    accent: '#9d435b',
+    text_color: '#341520',
+    room_img: '/static/images/brands/room_robbi.jpg'
+  },
+  {
+    name: 'KAWS',
+    genre: 'Medicom Toy',
+    color_rgb: '214, 219, 224',
+    accent: '#4a5562',
+    text_color: '#192028',
+    room_img: '/static/images/brands/room_kaws.jpg'
+  },
+  {
+    name: 'BE@RBRICK',
+    genre: 'Medicom Toy',
+    color_rgb: '190, 229, 220',
+    accent: '#1c7c66',
+    text_color: '#102d25',
+    room_img: '/static/images/brands/room_bearbrick.jpg'
+  },
+  {
+    name: 'Space Molly',
+    genre: 'Pop Mart',
+    color_rgb: '216, 209, 238',
+    accent: '#5951a6',
+    text_color: '#1e1a3d',
+    room_img: '/static/images/brands/room_space_molly.jpg'
+  },
+  {
+    name: 'Unicorno',
+    genre: 'TOKI DOKI',
+    color_rgb: '238, 202, 223',
+    accent: '#a9417f',
+    text_color: '#311428',
+    room_img: '/static/images/brands/room_unicorno.jpg'
+  }
+] %}
+<div class="rail-wrap" style="margin-top:8px">
+  <div class="rail" id="rail" aria-label="Бренды музея">
+    {% for item in brand_items %}{% set item_count = brand_counts.get(item.name, 0) %}
+    <a class="rcard" href="/collection?brand={{ item.name | urlencode }}" style="--rgb:{{ item.color_rgb }};--accent:{{ item.accent }};--text-col:{{ item.text_color }}" aria-label="{{ item.name }} — {{ item.genre }} ({{ item_count }} шт.)">
+      <img src="{{ item.room_img }}" alt="{{ item.name }} — {{ item.genre }}" loading="lazy">
+      <div class="cap"><div><strong>{{ item.name }}</strong><span>{{ item.genre }}</span></div><em>{{ item_count }} шт. →</em></div>
+    </a>
+    {% endfor %}
+  </div>
+</div>
+<script>
+(function(){
+  var rail=document.getElementById('rail'); if(!rail) return;
+  var reduce=matchMedia('(prefers-reduced-motion:reduce)').matches,paused=false,hold=false,drag=false,sx=0,sl=0,cards=[].slice.call(rail.children);
+  function mark(){var c=rail.scrollLeft+rail.clientWidth/2,best=null,bd=1e9;
+    cards.forEach(function(el){var d=Math.abs(el.offsetLeft+el.offsetWidth/2-c);if(d<bd){bd=d;best=el}});
+    cards.forEach(function(el){el.classList.toggle('on',el===best)})}
+  var dir=1;
+  function loop(){ if(!paused&&!hold&&!drag&&!reduce){ rail.scrollLeft+=.5*dir;
+      if(rail.scrollLeft+rail.clientWidth>=rail.scrollWidth-2)dir=-1; else if(rail.scrollLeft<=0)dir=1; }
+    mark(); requestAnimationFrame(loop); }
+  rail.addEventListener('mouseenter',function(){hold=true});
+  rail.addEventListener('mouseleave',function(){hold=false});
+  rail.addEventListener('touchstart',function(){hold=true},{passive:true});
+  rail.addEventListener('touchend',function(){setTimeout(function(){hold=false},2000)},{passive:true});
+  rail.addEventListener('pointerdown',function(e){if(e.pointerType==='mouse'){drag=true;sx=e.clientX;sl=rail.scrollLeft;rail.classList.add('drag')}});
+  addEventListener('pointerup',function(){drag=false;rail.classList.remove('drag')});
+  rail.addEventListener('pointermove',function(e){if(drag)rail.scrollLeft=sl-(e.clientX-sx)});
+  addEventListener('load',function(){rail.scrollLeft=1;loop()});
+})();
+</script>
+<script>
+  document.querySelectorAll('.hg-pa').forEach(function(a){var l=document.querySelector('.hg-lab[data-i="'+a.dataset.i+'"]');if(!l)return;
+    ['mouseenter','focus'].forEach(function(e){a.addEventListener(e,function(){l.classList.add('on')})});
+    ['mouseleave','blur'].forEach(function(e){a.addEventListener(e,function(){l.classList.remove('on')})})});
+</script>
+<script type="module">
+  // Motion: один выход — зал медленно "отъезжает", заголовок и точки на экспонатах проявляются
+  try{
+    const {animate,stagger}=await import('https://cdn.jsdelivr.net/npm/motion@11.18.2/+esm');
+    if(!matchMedia('(prefers-reduced-motion:reduce)').matches){
+      animate('.hg-img',{transform:['scale(1.07)','scale(1)']},{duration:2.2,ease:[.2,.8,.2,1]});
+      animate('.hg-head',{opacity:[0,1]},{duration:1.1,delay:.2});
+      
+    }
+  }catch(e){}
+</script>
+
+<!-- Видео о коллекции: огромные буквы POPOV TOY MUSEUM, внутри медленно играет видео само, как только блок появляется на экране -->
+<section class="vid" id="vid" aria-label="POPOV TOY MUSEUM — видео о коллекции">
+  <div class="vid-sticky">
+    <canvas id="vidCanvas" role="img" aria-label="POPOV TOY MUSEUM" data-frames="251" data-fps="15" data-path="/static/video/frames/f{n}.webp"></canvas>
+    <div class="vid-foot"><p>15&nbsp;000+ экспонатов:<br>дизайнерские игрушки и арт-скульптуры</p><a class="vid-btn" href="/collection">В коллекцию</a></div>
+  </div>
+</section>
+<script>
+(function(){
+  var sec=document.getElementById('vid'); if(!sec) return;
+  var cv=document.getElementById('vidCanvas'),foot=sec.querySelector('.vid-foot');
+  var N=+cv.dataset.frames,FPS=+cv.dataset.fps,PATH=cv.dataset.path,reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  var SPEED=.5; /* скорость показа: 0.5 = вдвое медленнее оригинала (видео 16,7 с идёт около 33 с и повторяется) */
+  var ctx=cv.getContext('2d'),mask=document.createElement('canvas'),mctx=mask.getContext('2d');
+  var FONT='900 {S}px Unbounded,"Arial Black",Impact,sans-serif',LINES=['POPOV TOY','MUSEUM'];
+  var pos=reduce?N*.3:0,playing=false,last=0,lastKey='',L=null,imgs=[],ok=[];
+  /* кадры грузятся «через один», потом добираются промежуточные: картинка есть сразу, плавность растёт по мере загрузки */
+  function src(i){return (window.__VF&&window.__VF[i])||PATH.replace('{n}',('0000'+(i+1)).slice(-4))}
+  function load(i){var im=new Image();im.onload=function(){ok[i]=true;lastKey=''};im.src=src(i);imgs[i]=im}
+  [8,4,2,1].forEach(function(st){for(var i=0;i<N;i+=st){if(st===8||i%(st*2)!==0)load(i)}});
+  function nearest(i){for(var d=0;d<48;d++){if(i-d>=0&&ok[i-d])return i-d;if(i+d<N&&ok[i+d])return i+d}return -1}
+  function layout(){
+    var vw=innerWidth,vh=innerHeight,narrow=vw<900||vh>vw,W=Math.min(vw-(narrow?24:64),1500),dpr=Math.min(devicePixelRatio||1,2);
+    ctx.setTransform(1,0,0,1,0,0);ctx.font=FONT.replace('{S}',100);
+    var sz=[],asc=[];
+    LINES.forEach(function(t,i){var m=ctx.measureText(t),wr=(m.actualBoundingBoxLeft+m.actualBoundingBoxRight)/100;sz[i]=W/wr;asc[i]=m.actualBoundingBoxAscent/100*sz[i]});
+    var gapR=.09,natH=asc[0]+asc[1]+gapR*Math.max(asc[0],asc[1]),maxH=vh*(narrow?.62:.74),k=1;
+    if(natH>maxH){var f=maxH/natH;sz=sz.map(function(x){return x*f});asc=asc.map(function(x){return x*f});natH=maxH}else{k=Math.min(narrow?2.6:2.3,maxH/natH)}
+    var gap=gapR*Math.max(asc[0],asc[1]);
+    L={W:W,k:k,H:Math.ceil(natH*k)+4,dpr:dpr};
+    cv.width=mask.width=Math.round(W*dpr);cv.height=mask.height=Math.round(L.H*dpr);
+    cv.style.width=W+'px';cv.style.height=L.H+'px';foot.style.width=W+'px';
+    mctx.setTransform(dpr,0,0,dpr,0,0);mctx.clearRect(0,0,W,L.H);mctx.save();mctx.scale(1,k);
+    mctx.textAlign='center';mctx.fillStyle='#000';
+    mctx.font=FONT.replace('{S}',sz[0]);mctx.fillText(LINES[0],W/2,asc[0]+2);
+    mctx.font=FONT.replace('{S}',sz[1]);mctx.fillText(LINES[1],W/2,asc[0]+gap+asc[1]+2);mctx.restore();
+    lastKey='';
+  }
+  function put(im,alpha,z){
+    var sw=im.naturalWidth,sh=im.naturalHeight,s=Math.max(cv.width/sw,cv.height/sh)*z,dw=sw*s,dh=sh*s;
+    ctx.globalAlpha=alpha;ctx.drawImage(im,(cv.width-dw)/2,(cv.height-dh)/2,dw,dh);ctx.globalAlpha=1;
+  }
+  function draw(){
+    if(!L)return;var i=Math.floor(pos)%N,t=pos-Math.floor(pos);
+    var a=nearest(i);if(a<0)return;var b=t>.002?nearest((i+1)%N):-1;
+    var cur=.5-.5*Math.cos(2*Math.PI*pos/N); /* 0..1..0: размер меняется плавно и без скачка при повторе */
+    var key=a+'|'+b+'|'+t.toFixed(3)+'|'+cur.toFixed(3)+'|'+L.W+'|'+L.H;if(key===lastKey)return;lastKey=key;
+    var z=(1.0-.03*cur)*1.03; /* размер видео: 1.0 - .03*cur; множитель 1.03 — запас, чтобы у краёв букв не было пустоты */
+    ctx.setTransform(1,0,0,1,0,0);ctx.globalCompositeOperation='source-over';ctx.clearRect(0,0,cv.width,cv.height);
+    put(imgs[a],1,z);if(b>=0&&b!==a)put(imgs[b],t,z);
+    ctx.globalCompositeOperation='destination-in';ctx.drawImage(mask,0,0);ctx.globalCompositeOperation='source-over';
+  }
+  function frame(now){
+    var dt=last?Math.min((now-last)/1000,.1):0;last=now;
+    if(playing&&!reduce){pos+=dt*SPEED*FPS;if(pos>=N)pos-=N}
+    draw();requestAnimationFrame(frame);
+  }
+  /* запуск, как только блок заметно появился на экране; уход с экрана ставит на паузу */
+  if(!reduce){new IntersectionObserver(function(en){playing=en[0].isIntersecting},{threshold:.2}).observe(sec)}
+  addEventListener('resize',layout);
+  (document.fonts&&document.fonts.load?document.fonts.load(FONT.replace('{S}',100)):Promise.resolve()).then(function(){layout();requestAnimationFrame(frame)});
+})();
+</script>
+
+{% if q %}
+<div class="section-heading results-heading">
+  <div>
+    <p class="eyebrow">ПОИСК ПО КОЛЛЕКЦИИ</p>
+    <h2>Результаты</h2>
+  </div>
+</div>
+{% include "_grid.html" %}
+{% endif %}
+
+
+
+<!-- Модальное окно запроса частной экскурсии -->
+<div id="tourModal" class="modal" hidden>
+  <div class="modalbox" style="max-width: 500px; padding: 28px;">
+    <button type="button" onclick="closeTourModal()" style="float: right; border: 0; background: none; font-size: 24px; color: #555; cursor: pointer;">&times;</button>
+    <div style="margin-bottom: 16px;">
+      <span class="eyebrow" style="color: #9d7328; margin-bottom: 4px;">POPOV TOY MUSEUM · ВИЗИТЫ</span>
+      <h2 style="font: 500 22px/1.2 Helvetica, Arial, sans-serif; margin: 0; color: #1a1820;">Запрос частной экскурсии</h2>
+      <p style="font-size: 11.5px; color: #665f70; margin-top: 4px;">Выберите предпочтительную локацию фонда и желаемую дату визита.</p>
+    </div>
+
+    <form id="tourRequestForm" onsubmit="handleTourSubmit(event)" style="display: grid; gap: 12px;">
+      <div style="display: grid; gap: 5px;">
+        <label style="font-size: 11px; font-weight: 600; color: #444;">Ваше имя или имя организатора</label>
+        <input type="text" name="name" required placeholder="Например: Александр Попов" style="width: 100%; padding: 10px 12px; border: 1px solid #d1cbd8; border-radius: 9px; background: #f7f4f8; color: #222; font-size: 12px;">
+      </div>
+
+      <div style="display: grid; gap: 5px;">
+        <label style="font-size: 11px; font-weight: 600; color: #444;">Контактный телефон или Telegram / Email</label>
+        <input type="text" name="contact" required placeholder="+7 (...) или @telegram / email" style="width: 100%; padding: 10px 12px; border: 1px solid #d1cbd8; border-radius: 9px; background: #f7f4f8; color: #222; font-size: 12px;">
+      </div>
+
+      <div style="display: grid; gap: 5px;">
+        <label style="font-size: 11px; font-weight: 600; color: #444;">Предпочитаемая локация музея</label>
+        <select name="location" required style="width: 100%; padding: 10px 12px; border: 1px solid #d1cbd8; border-radius: 9px; background: #f7f4f8; color: #222; font-size: 12px;">
+          <option value="" disabled selected>Выберите город...</option>
+          <option value="Пхукет, Таиланд">Пхукет (Таиланд) — Главная резиденция</option>
+          <option value="Москва, Россия">Москва — Выставочный депозитарий</option>
+          <option value="Санкт-Петербург, Россия">Санкт-Петербург — Камерная экспозиция</option>
+        </select>
+      </div>
+
+      <div style="display: grid; gap: 5px;">
+        <label style="font-size: 11px; font-weight: 600; color: #444;">Предпочитаемая дата визита</label>
+        <input type="date" name="preferred_date" required style="width: 100%; padding: 10px 12px; border: 1px solid #d1cbd8; border-radius: 9px; background: #f7f4f8; color: #222; font-size: 12px;">
+      </div>
+
+      <div style="display: grid; gap: 5px;">
+        <label style="font-size: 11px; font-weight: 600; color: #444;">Количество гостей и пожелания (необязательно)</label>
+        <textarea name="notes" placeholder="Количество персон, интерес к конкретным брендам (Labubu, KAWS, BE@RBRICK)..." style="width: 100%; padding: 10px 12px; border: 1px solid #d1cbd8; border-radius: 9px; background: #f7f4f8; color: #222; font-size: 12px; min-height: 70px; resize: vertical;"></textarea>
+      </div>
+
+      <button type="submit" class="primary" style="width: 100%; margin-top: 6px; padding: 12px; justify-content: center; font-size: 13px;">
+        Отправить запрос на частную экскурсию
+      </button>
+    </form>
+
+    <div id="tourSuccessMsg" style="display: none; text-align: center; padding: 24px 0;">
+      <div style="font-size: 38px; color: #16a34a; margin-bottom: 8px;">✓</div>
+      <h3 style="font: 500 18px Helvetica, Arial, sans-serif; margin: 0 0 6px; color: #111;">Запрос успешно отправлен!</h3>
+      <p style="font-size: 12px; color: #555; line-height: 1.5; margin: 0 0 16px;">Спасибо! Хранитель музея свяжется с вами в ближайшее время для подтверждения точного времени и деталей частного визита.</p>
+      <button type="button" class="primary" onclick="closeTourModal()" style="padding: 10px 20px;">Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  function openTourModal() {
+    const modal = document.getElementById('tourModal');
+    if (modal) {
+      modal.removeAttribute('hidden');
+      document.getElementById('tourRequestForm').style.display = 'grid';
+      document.getElementById('tourSuccessMsg').style.display = 'none';
+      document.getElementById('tourRequestForm').reset();
+    }
+  }
+
+  function closeTourModal() {
+    const modal = document.getElementById('tourModal');
+    if (modal) {
+      modal.setAttribute('hidden', '');
+    }
+  }
+
+  function handleTourSubmit(event) {
+    event.preventDefault();
+    const form = event.target;
+    const formData = new FormData(form);
+    const data = Object.fromEntries(formData.entries());
+    
+    try {
+      const requests = JSON.parse(localStorage.getItem('popov_tour_requests') || '[]');
+      requests.push({ ...data, created_at: new Date().toISOString() });
+      localStorage.setItem('popov_tour_requests', JSON.stringify(requests));
+    } catch(e) {}
+
+    form.style.display = 'none';
+    document.getElementById('tourSuccessMsg').style.display = 'block';
+  }
+
+  window.addEventListener('click', function(e) {
+    const modal = document.getElementById('tourModal');
+    if (e.target === modal) {
+      closeTourModal();
+    }
+  });
+</script>
+<!-- О музее: текст статьи; полный текст раскрывается кнопкой -->
+<section class="about" id="about" aria-labelledby="about-h">
+  <p class="eyebrow">О музее</p>
+  <h2 id="about-h">От первой фигурки до 15&nbsp;000 экспонатов: история Popov Museum Toy</h2>
+  <div class="about-grid">
+    <p class="about-lead">Popov Museum Toy — одно из крупнейших в России собраний авторских и дизайнерских игрушек, основанное продюсером, соавтором «Смешариков» и основателем ГК «Рики» Ильёй Поповым. За четверть века частное увлечение выросло в системный музейный фонд, насчитывающий более 15 000 объектов — от истоков уличного винила конца 1990-х до редких галерейных скульптур и единичных авторских работ.</p>
+    <ol class="about-steps">
+      <li><b>2001</b><span>Покупка деревянной фигурки гонконгского художника Майкла Лау, пионера направления urban vinyl</span></li>
+      <li><b>2024</b><span>Выставка Super Toys в петербургской Arts Square Gallery</span></li>
+      <li><b>2025–2026</b><span>«Super Toys. Искусство внутри» в московском ДК «Кристалл»: более 1000 м² и свыше 2000 предметов из фонда</span></li>
+    </ol>
+  </div>
+  <details class="about-more">
+    <summary>Читать полностью</summary>
+    <div class="about-text">
+      <h3>Как всё начиналось: 2001 год</h3>
+      <p>Точкой отсчёта в истории собрания стала покупка деревянной фигурки гонконгского художника Майкла Лау — признанного пионера направления urban vinyl. В конце 1990-х именно он перенёс язык уличной культуры, граффити и скейтбординга в формат коллекционных фигурок, превратив игрушку в самостоятельное высказывание современного искусства.</p>
+      <p>Это приобретение задало вектор всей будущей коллекции. С первых лет она формировалась не как хаотичный набор трофеев, а как живая летопись индустрии — исследование того, как рождался и менялся феномен арт-тойс в Азии, Европе и Америке.</p>
+      <h3>Что хранится в фондах</h3>
+      <p>Сегодня собрание охватывает ключевые имена, школы и эпохи мирового дизайнерского движения:</p>
+      <ul>
+        <li>Иконы современной поп-культуры и арт-рынка: работы KAWS, Такаси Мураками, Майкла Лау, Рона Инглиша, Хадзимэ Сораямы, Бэнкси и Касинга Лунга.</li>
+        <li>Культовые серии и знаковые тиражи: редкие выпуски BE@RBRICK (включая релизы Daft Punk), фигурки из серии Garden, авторские прочтения персонажей Муми-дола и Astro Boy.</li>
+        <li>Единичные работы и российская сцена: студийные прототипы, уникальные кастомы — например, созданная в единственном экземпляре фигурка Munny от дуэта Horrible Adorables, — а также проекты российских художников и студий (включая Solutions и YARMS Studio).</li>
+      </ul>
+      <h3>От открытого хранения к большим выставкам</h3>
+      <p>Долгое время коллекция развивалась как закрытый исследовательский фонд: часть экспонатов была доступна в формате открытого хранения в пространстве анимационных студий «Рики» в Санкт-Петербурге, а параллельно формировалась специализированная библиотека об индустрии арт-тойс.</p>
+      <p>В 2024 году собрание впервые масштабно вышло к широкой публике: на выставке Super Toys в петербургской Arts Square Gallery объекты из коллекции вступили в диалог с работами современных российских художников.</p>
+      <p>Следующим шагом стал проект «Super Toys. Искусство внутри» в московском ДК «Кристалл» (2025–2026) — экспозиция площадью более 1000 м², объединившая свыше 2000 предметов из фонда в одном пространстве с живописью, графикой и скульптурой.</p>
+      <h3>Больше чем собрание</h3>
+      <p>Вокруг коллекции сложилась полноценная культурная экосистема — от исследовательской базы до цифровых инициатив (включая проекты RToys / ArToys и ChikoRoko), которые знакомят новую аудиторию с культурой коллекционирования.</p>
+      <p>Сегодня Popov Museum Toy сохраняет и открывает зрителю историю направления, где стирается граница между массовой культурой, дизайном и современным искусством.</p>
+    </div>
+  </details>
+</section>
+
+<!-- Новые поступления: фото и подписи добавляются в режиме хранителя -->
+{% set arr_list = arrivals or [] %}
+{% if arr_list|length or isAdmin %}
+<section class="arr" aria-labelledby="arr-h">
+  <div class="expo-head">
+    <h2 id="arr-h">Новые поступления</h2>
+    {% if isAdmin %}<button type="button" class="btn-o" onclick="openArrModal()">+ Добавить поступление</button>{% endif %}
+  </div>
+  {% if arr_list|length %}
+  <div class="arr-rail">
+    {% for a in arr_list %}
+    <figure class="arr-card">
+      <div class="arr-ph">{% if a.photo_url %}<img src="{{ a.photo_url }}" alt="{{ a.title }}" loading="lazy">{% endif %}</div>
+      <figcaption><strong>{{ a.title }}</strong>{% if a.note %}<span>{{ a.note }}</span>{% endif %}
+        {% if isAdmin %}<em class="expo-admin"><button type="button" class="expo-link" data-arr="{{ a.json }}" onclick="openArrModal(JSON.parse(this.dataset.arr))">Изменить</button><button type="button" class="expo-link" onclick="deleteArr('{{ a.id }}')">Удалить</button></em>{% endif %}
+      </figcaption>
+    </figure>
+    {% endfor %}
+  </div>
+  {% else %}<p class="expo-empty">Пока нет поступлений. Нажмите «Добавить поступление» и загрузите фото.</p>{% endif %}
+</section>
+{% endif %}
+{% if isAdmin %}
+<div class="expo-modal" id="arrModal" hidden>
+  <form class="expo-form" id="arrForm" enctype="multipart/form-data" novalidate>
+    <h3 id="arrModalTitle">Новое поступление</h3>
+    <label>Название<input name="title" id="arrTitle" required maxlength="120" placeholder="Например: SKULLPANDA"></label>
+    <label>Подпись (бренд, серия)<input name="note" id="arrNote" maxlength="200" placeholder="Pop Mart"></label>
+    <label>Фото<input type="file" name="photo" id="arrPhoto" accept="image/*"></label>
+    <p class="expo-err" id="arrErr" role="alert" hidden></p>
+    <div class="expo-actions"><button type="submit" class="btn-o" id="arrSave">Сохранить</button><button type="button" class="expo-link" onclick="closeArrModal()">Отмена</button></div>
+  </form>
+</div>
+<script>
+  var arrEditId=null;
+  /* Фото сжимается ещё в браузере: большие снимки с телефона (несколько МБ) уходят на сервер уже лёгкими */
+  function shrinkImage(file){
+    return new Promise(function(resolve){
+      if(!file||!file.size){resolve(null);return}
+      var url=URL.createObjectURL(file),img=new Image();
+      img.onload=function(){
+        var steps=[[1600,.86],[1600,.76],[1400,.7],[1200,.66],[1000,.62],[800,.6]],best=null,i=0;
+        (function next(){
+          var st=steps[i++],sc=Math.min(1,st[0]/Math.max(img.naturalWidth,img.naturalHeight)),w=Math.round(img.naturalWidth*sc),h=Math.round(img.naturalHeight*sc);
+          var c=document.createElement('canvas');c.width=w;c.height=h;var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(img,0,0,w,h);
+          c.toBlob(function(b){
+            if(b&&(!best||b.size<best.size))best=b;
+            if(!b||b.size<=800*1024||i>=steps.length){URL.revokeObjectURL(url);resolve(best?new File([best],(file.name||'photo').replace(/\.\w+$/,'')+'.jpg',{type:'image/jpeg'}):null)}
+            else next();
+          },'image/jpeg',st[1]);
+        })();
+      };
+      img.onerror=function(){URL.revokeObjectURL(url);resolve(null)}; /* например HEIC в Chrome: уйдёт как есть, сервер сам сконвертирует */
+      img.src=url;
+    });
+  }
+  function sendWithPhoto(form,url,btn,idleText){
+    var fd=new FormData(form),f=fd.get('photo');
+    btn.textContent=(f&&f.size)?'Сжимаем фото…':btn.textContent;
+    return shrinkImage(f).then(function(nf){if(nf)fd.set('photo',nf,nf.name);btn.textContent=idleText;return fetch(url,{method:'POST',body:fd,headers:{'Accept':'application/json'}})});
+  }
+  function arrMsg(e){if(typeof e==='string'&&e)return e;if(e&&typeof e.message==='string'&&e.message)return e.message;return ''}
+  function openArrModal(item){
+    item=item||{};arrEditId=item.id||null;
+    document.getElementById('arrModalTitle').textContent=arrEditId?'Изменить поступление':'Новое поступление';
+    document.getElementById('arrTitle').value=item.title||'';document.getElementById('arrNote').value=item.note||'';
+    document.getElementById('arrPhoto').value='';document.getElementById('arrErr').hidden=true;
+    document.getElementById('arrModal').hidden=false;document.getElementById('arrTitle').focus();
+  }
+  function closeArrModal(){document.getElementById('arrModal').hidden=true}
+  document.addEventListener('keydown',function(ev){if(ev.key==='Escape')closeArrModal()});
+  document.getElementById('arrModal').addEventListener('click',function(ev){if(ev.target===this)closeArrModal()});
+  function arrFail(msg){var el=document.getElementById('arrErr');el.textContent=arrMsg(msg)||'Не удалось сохранить.';el.hidden=false;document.getElementById('arrSave').disabled=false}
+  document.getElementById('arrForm').addEventListener('submit',function(ev){
+    ev.preventDefault();document.getElementById('arrSave').disabled=true;document.getElementById('arrErr').hidden=true;
+    sendWithPhoto(this,arrEditId?'/admin/arrivals/'+encodeURIComponent(arrEditId):'/admin/arrivals',document.getElementById('arrSave'),'Сохранить')
+      .then(function(r){return r.json().then(function(j){return{ok:r.ok,status:r.status,j:j||{}}})})
+      .then(function(x){if(x.ok&&x.j.ok){location.reload()}else{arrFail(arrMsg(x.j.error)||('Не удалось сохранить (код '+x.status+'). Проверьте, что вы вошли в режим хранителя.'))}})
+      .catch(function(){arrFail('Нет связи с сервером. Попробуйте ещё раз.')});
+  });
+  function deleteArr(id){
+    if(!confirm('Удалить эту запись?'))return;
+    fetch('/admin/arrivals/'+encodeURIComponent(id)+'/delete',{method:'POST',headers:{'Accept':'application/json'}})
+      .then(function(r){return r.json()}).then(function(j){if(j.ok){location.reload()}else{alert(arrMsg(j.error)||'Не удалось удалить.')}})
+      .catch(function(){alert('Нет связи с сервером.')});
+  }
+</script>
+{% endif %}
+
+<!-- Выставки: данные приходят с сервера. Добавление, правка и удаление — в режиме хранителя прямо здесь -->
+{% set expo_list = exhibitions or [] %}
+{% if expo_list|length or isAdmin %}
+<section class="expo" aria-labelledby="expo-h">
+  <div class="expo-head">
+    <h2 id="expo-h">Выставки</h2>
+    {% if isAdmin %}<button type="button" class="btn-o" onclick="openExpoModal()">+ Добавить выставку</button>{% endif %}
+  </div>
+  <div class="expo-list">
+    {% for e in expo_list %}
+    <article class="expo-row">
+      <div class="expo-date">{{ e.date_text }}</div>
+      <div class="expo-main">
+        <h3 class="expo-title">{{ e.title }}</h3>
+        <p class="expo-meta">{{ e.city }}{% if e.note %}{% if e.city %} · {% endif %}{{ e.note }}{% endif %}{% if e.handle %} · {% if e.handle_url %}<a class="expo-handle" href="{{ e.handle_url }}" target="_blank" rel="noopener">{{ e.handle_label }}</a>{% else %}<span class="expo-handle">{{ e.handle_label }}</span>{% endif %}{% endif %}</p>
+        {% if isAdmin %}<p class="expo-admin"><button type="button" class="expo-link" data-expo="{{ e.json }}" onclick="openExpoModal(JSON.parse(this.dataset.expo))">Изменить</button><button type="button" class="expo-link" onclick="deleteExpo('{{ e.id }}')">Удалить</button></p>{% endif %}
+      </div>
+      <div class="expo-side">
+        {% if e.photo_url %}<img class="expo-photo" src="{{ e.photo_url }}" alt="{{ e.title }}" loading="lazy">{% endif %}
+        <span class="expo-tag expo-{{ e.status }}">{{ e.status_label }}</span>
+      </div>
+    </article>
+    {% endfor %}
+    {% if not expo_list|length %}<p class="expo-empty">Пока нет выставок. Нажмите «Добавить выставку».</p>{% endif %}
+  </div>
+</section>
+{% endif %}
+{% if isAdmin %}
+<div class="expo-modal" id="expoModal" hidden>
+  <form class="expo-form" id="expoForm" enctype="multipart/form-data" novalidate>
+    <h3 id="expoModalTitle">Новая выставка</h3>
+    <label>Название<input name="title" id="expoTitle" required maxlength="160" placeholder="Amazing Toy Show"></label>
+    <label>Город<input name="city" id="expoCity" maxlength="80" placeholder="Гонконг"></label>
+    <div class="expo-dates">
+      <label>Начало<input type="date" name="date_start" id="expoStart" required></label>
+      <label>Окончание<input type="date" name="date_end" id="expoEnd"></label>
+    </div>
+    <label>Описание<input name="note" id="expoNote" maxlength="300" placeholder="Например: выставка игрушки chebuart"></label>
+    <label>Instagram (ник или ссылка)<input name="handle" id="expoHandle" maxlength="120" placeholder="@chebuart_toy"></label>
+    <label>Фото<input type="file" name="photo" id="expoPhoto" accept="image/*"></label>
+    <label class="expo-check" id="expoRemoveWrap" hidden><input type="checkbox" name="remove_photo" value="1" id="expoRemove"> Убрать текущее фото</label>
+    <p class="expo-err" id="expoErr" role="alert" hidden></p>
+    <div class="expo-actions"><button type="submit" class="btn-o" id="expoSave">Сохранить</button><button type="button" class="expo-link" onclick="closeExpoModal()">Отмена</button></div>
+  </form>
+</div>
+<script>
+  var expoEditId=null;
+  function $e(id){return document.getElementById(id)}
+  function openExpoModal(item){
+    item=item||{};expoEditId=item.id||null;
+    $e('expoModalTitle').textContent=expoEditId?'Изменить выставку':'Новая выставка';
+    $e('expoTitle').value=item.title||'';$e('expoCity').value=item.city||'';
+    $e('expoStart').value=item.date_start||'';$e('expoEnd').value=item.date_end||'';
+    $e('expoNote').value=item.note||'';$e('expoHandle').value=item.handle||'';
+    $e('expoPhoto').value='';$e('expoRemove').checked=false;$e('expoRemoveWrap').hidden=!item.has_photo;
+    $e('expoErr').hidden=true;$e('expoModal').hidden=false;$e('expoTitle').focus();
+  }
+  function closeExpoModal(){$e('expoModal').hidden=true}
+  document.addEventListener('keydown',function(ev){if(ev.key==='Escape')closeExpoModal()});
+  $e('expoModal').addEventListener('click',function(ev){if(ev.target===this)closeExpoModal()});
+  /* сообщение об ошибке всегда превращаем в обычный текст: объект вместо строки давал бы «[object Object]» */
+  function expoMsg(e){if(typeof e==='string'&&e)return e;if(e&&typeof e.message==='string'&&e.message)return e.message;return ''}
+  function expoFail(msg){var el=$e('expoErr');el.textContent=expoMsg(msg)||'Не удалось сохранить выставку.';el.hidden=false;$e('expoSave').disabled=false}
+  $e('expoForm').addEventListener('submit',function(ev){
+    ev.preventDefault();$e('expoSave').disabled=true;$e('expoErr').hidden=true;
+    sendWithPhoto(this,expoEditId?'/admin/exhibitions/'+encodeURIComponent(expoEditId):'/admin/exhibitions',$e('expoSave'),'Сохранить')
+      .then(function(r){return r.json().then(function(j){return{ok:r.ok,status:r.status,j:j||{}}})})
+      .then(function(x){if(x.ok&&x.j.ok){location.reload()}else{expoFail(expoMsg(x.j.error)||('Не удалось сохранить выставку (код '+x.status+'). Проверьте, что вы вошли в режим хранителя.'))}})
+      .catch(function(){expoFail('Нет связи с сервером. Попробуйте ещё раз.')});
+  });
+  function deleteExpo(id){
+    if(!confirm('Удалить эту выставку?'))return;
+    fetch('/admin/exhibitions/'+encodeURIComponent(id)+'/delete',{method:'POST',headers:{'Accept':'application/json'}})
+      .then(function(r){return r.json()}).then(function(j){if(j.ok){location.reload()}else{alert(expoMsg(j.error)||'Не удалось удалить выставку.')}})
+      .catch(function(){alert('Нет связи с сервером.')});
+  }
+</script>
+{% endif %}
+<!-- Частные экскурсии: вместо большого FAQ. Кнопка открывает прежнюю форму заявки (openTourModal) -->
+<section class="visit" aria-labelledby="visit-h">
+  <div class="expo-head">
+    <h2 id="visit-h">Частные экскурсии</h2>
+    <button type="button" class="btn-o" onclick="openTourModal()">Записаться на экскурсию</button>
+  </div>
+  <p class="lead-m">Собрание открыто для ценителей по предварительной записи. Мы проводим приватные кураторские экскурсии в трёх городах.</p>
+  <div class="visit-grid">
+    <div class="visit-city"><h3>Пхукет</h3><p>Главная резиденция фонда, постоянные витрины и тематические комнаты.</p></div>
+    <div class="visit-city"><h3>Москва</h3><p>Выставочный депозитарий и закрытые показы новинок арт-винила.</p></div>
+    <div class="visit-city"><h3>Санкт-Петербург</h3><p>Камерное пространство и экспозиция редких релизов.</p></div>
+  </div>
+</section>
+<!-- Компактный футер вместо раздела FAQ -->
+<footer class="site-foot">
+  <div class="sf-brand"><span class="sf-mark">Popov Toy <b>Museum</b></span><small>Museum of contemporary designer toys &amp; art sculptures</small></div>
+  <nav class="sf-links" aria-label="Разделы"><a href="/collection">Коллекция</a><a href="/map">Карта</a><a href="/scan">Сканер</a></nav>
+  <p class="sf-where">Пхукет · Москва · Санкт-Петербург</p>
+</footer>
+<div class="foot-toys" aria-hidden="true"><img src="/static/images/footer_toys.jpg" alt="" loading="lazy"></div>
+{% endblock %}
+

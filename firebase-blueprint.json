@@ -1,0 +1,215 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "entities": {
+    "ToyModel": {
+      "title": "ToyModel",
+      "description": "Каталожная модель дизайнерской игрушки (автор, бренд, серия, спецификации)",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Официальное название фигурки / персонажа" },
+        "brand": { "type": "string", "description": "Бренд или производитель" },
+        "author": { "type": "string", "description": "Автор, скульптор или дизайнер" },
+        "series": { "type": "string", "description": "Серия или коллекционная линейка" },
+        "toy_type": { "type": "string", "description": "Тип экспоната (Арт-винил, Sofubi, Blind Box, Скульптура)" },
+        "release_year": { "type": "number", "description": "Год выпуска" },
+        "production_country": { "type": "string", "description": "Страна производства" },
+        "material": { "type": "string", "description": "Материалы изготовления" },
+        "height": { "type": "string", "description": "Высота с единицами измерения" },
+        "description": { "type": "string", "description": "Кураторское описание" },
+        "distinguishing_features": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Отличительные визуальные признаки"
+        },
+        "markings": { "type": "string", "description": "Клейма, штампы и маркировки" },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "title": { "type": "string" },
+              "url": { "type": "string" }
+            }
+          },
+          "description": "Ссылки на источники и каталоги"
+        },
+        "unverified_notes": { "type": "string", "description": "Неподтвержденные сведения" },
+        "created_at": { "type": "string" },
+        "updated_at": { "type": "string" }
+      },
+      "required": ["name", "brand"]
+    },
+    "ToyItem": {
+      "title": "ToyItem",
+      "description": "Физический экземпляр игрушки в музейном фонде",
+      "type": "object",
+      "properties": {
+        "inventory_number": { "type": "string", "description": "Уникальный инвентарный номер (PM-TOY-XXXXX)" },
+        "model_id": { "type": "string", "description": "Ссылка на toy_models" },
+        "name": { "type": "string", "description": "Денормализованное имя для быстрого поиска" },
+        "brand": { "type": "string", "description": "Денормализованный бренд" },
+        "condition": { "type": "string", "description": "Сохранность и состояние" },
+        "room_id": { "type": "string", "description": "Текущая комната / зал хранения" },
+        "location_detail": { "type": "string", "description": "Точное место внутри зала (витрина, полка, ячейка)" },
+        "has_packaging": { "type": "boolean", "description": "Наличие оригинальной упаковки" },
+        "status": {
+          "type": "string",
+          "enum": ["in_collection", "in_depository", "temporarily_removed", "under_restoration"],
+          "description": "Музейный статус экспоната"
+        },
+        "is_on_loan": { "type": "boolean", "description": "Отметка о временном вывозе" },
+        "loan_destination": { "type": "string", "description": "Куда вывезена игрушка" },
+        "loan_reason": { "type": "string", "description": "Причина или название выставки" },
+        "loan_date_out": { "type": "string", "description": "Дата вывоза" },
+        "loan_expected_return_date": { "type": "string", "description": "Планируемая дата возврата" },
+        "loan_responsible_person": { "type": "string", "description": "Ответственный куратор" },
+        "base_room_id": { "type": "string", "description": "Базовая комната хранения до вывоза" },
+        "base_location_detail": { "type": "string", "description": "Базовое место хранения до вывоза" },
+        "market_price": { "type": "number", "description": "Оценочная стоимость" },
+        "purchase_price": { "type": "number", "description": "Закупочная стоимость" },
+        "currency": { "type": "string", "description": "Валюта оценки" },
+        "image_path": { "type": "string", "description": "Основная фотография экспоната" },
+        "photos": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Галерея фото физического экземпляра"
+        },
+        "created_at": { "type": "string" },
+        "updated_at": { "type": "string" }
+      },
+      "required": ["inventory_number", "model_id", "status"]
+    },
+    "Packaging": {
+      "title": "Packaging",
+      "description": "Учёт оригинальной упаковки экспоната",
+      "type": "object",
+      "properties": {
+        "item_id": { "type": "string", "description": "ID физического экземпляра" },
+        "inventory_number": { "type": "string", "description": "Номер экспоната (PM-TOY-XXXXX-BOX)" },
+        "has_box": { "type": "boolean", "description": "Наличие упаковки" },
+        "box_condition": { "type": "string", "description": "Состояние коробки" },
+        "storage_room_id": { "type": "string", "description": "Комната хранения коробки" },
+        "storage_detail": { "type": "string", "description": "Место хранения коробки" },
+        "photos": { "type": "array", "items": { "type": "string" } },
+        "notes": { "type": "string", "description": "Голограммы, наклейки, примечания" },
+        "updated_at": { "type": "string" }
+      },
+      "required": ["item_id", "inventory_number"]
+    },
+    "Room": {
+      "title": "Room",
+      "description": "Залы и хранилища музея",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Название комнаты или зала" },
+        "building": { "type": "string", "description": "Корпус / павильон" },
+        "description": { "type": "string", "description": "Описание концепции зала" },
+        "status": {
+          "type": "string",
+          "enum": ["active", "depository", "maintenance"],
+          "description": "Статус зала"
+        },
+        "order": { "type": "number", "description": "Порядок отображения" },
+        "created_at": { "type": "string" }
+      },
+      "required": ["name", "status"]
+    },
+    "MovementHistory": {
+      "title": "MovementHistory",
+      "description": "Журнал перемещений физических экземпляров",
+      "type": "object",
+      "properties": {
+        "item_id": { "type": "string", "description": "ID экземпляра" },
+        "inventory_number": { "type": "string", "description": "Инвентарный номер" },
+        "timestamp": { "type": "string", "description": "Дата и время перемещения" },
+        "from_location": { "type": "string", "description": "Предыдущее место" },
+        "to_location": { "type": "string", "description": "Новое место" },
+        "reason": { "type": "string", "description": "Причина перемещения" },
+        "curator": { "type": "string", "description": "Ответственный хранитель" },
+        "comment": { "type": "string", "description": "Комментарий к перемещению" }
+      },
+      "required": ["item_id", "inventory_number", "timestamp", "to_location"]
+    },
+    "MediaFile": {
+      "title": "MediaFile",
+      "description": "Постоянное облачное хранилище бинарных фотографий экспонатов и упаковок",
+      "type": "object",
+      "properties": {
+        "path": { "type": "string", "description": "Относительный путь файла в каталоге photos" },
+        "toy_id": { "type": "string", "description": "ID экспоната" },
+        "category": { "type": "string", "enum": ["toy", "box", "intake", "other"], "description": "Категория снимка" },
+        "mime_type": { "type": "string", "description": "MIME-тип изображения" },
+        "data": { "type": "string", "description": "Base64 data URL изображения" },
+        "size": { "type": "number", "description": "Размер файла в байтах" },
+        "updated_at": { "type": "string" }
+      },
+      "required": ["path", "data"]
+    },
+    "Exhibition": {
+      "title": "Exhibition",
+      "description": "Выставка или событие музея, отображаемое на главной странице",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$", "description": "Уникальный идентификатор выставки" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160, "description": "Название выставки" },
+        "city": { "type": "string", "maxLength": 80, "description": "Город проведения" },
+        "note": { "type": "string", "maxLength": 300, "description": "Краткое описание" },
+        "handle": { "type": "string", "maxLength": 120, "description": "Ник в Instagram или ссылка" },
+        "date_start": { "type": "string", "format": "date", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "description": "Дата начала (YYYY-MM-DD)" },
+        "date_end": { "type": "string", "maxLength": 10, "description": "Дата окончания (YYYY-MM-DD или пустая строка)" },
+        "photo_path": { "type": "string", "maxLength": 300, "description": "Относительный путь к фото в каталоге photos" },
+        "created_at": { "type": "string", "minLength": 1, "maxLength": 40, "description": "Дата создания (ISO 8601)" },
+        "updated_at": { "type": "string", "minLength": 1, "maxLength": 40, "description": "Дата обновления (ISO 8601)" }
+      },
+      "required": ["id", "title", "date_start", "created_at", "updated_at"]
+    },
+    "Arrival": {
+      "title": "Arrival",
+      "description": "Новое поступление в коллекцию для блока на главной странице",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$", "description": "Уникальный идентификатор записи" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120, "description": "Название игрушки" },
+        "note": { "type": "string", "maxLength": 200, "description": "Подпись (бренд, серия)" },
+        "photo_path": { "type": "string", "maxLength": 300, "description": "Относительный путь к фото в каталоге photos" },
+        "created_at": { "type": "string", "minLength": 1, "maxLength": 40, "description": "Дата создания (ISO 8601)" },
+        "updated_at": { "type": "string", "minLength": 1, "maxLength": 40, "description": "Дата обновления (ISO 8601)" }
+      },
+      "required": ["id", "title", "created_at", "updated_at"]
+    }
+  },
+  "firestore": {
+    "/toy_models/{modelId}": {
+      "schema": { "$ref": "#/entities/ToyModel" },
+      "description": "Каталог моделей и релизов дизайнерских игрушек"
+    },
+    "/toy_items/{itemId}": {
+      "schema": { "$ref": "#/entities/ToyItem" },
+      "description": "Реестр физических экземпляров в фонде музея"
+    },
+    "/packagings/{packagingId}": {
+      "schema": { "$ref": "#/entities/Packaging" },
+      "description": "Учёт коробок и упаковок"
+    },
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/Room" },
+      "description": "Музейные залы и депозитарии"
+    },
+    "/movement_history/{historyId}": {
+      "schema": { "$ref": "#/entities/MovementHistory" },
+      "description": "Хроника перемещений и временного вывоза"
+    },
+    "/media_files/{mediaId}": {
+      "schema": { "$ref": "#/entities/MediaFile" },
+      "description": "Облачное хранилище бинарных фотографий экспонатов и упаковок"
+    },
+    "/exhibitions/{expoId}": {
+      "schema": { "$ref": "#/entities/Exhibition" },
+      "description": "Выставки и события музея на главной странице"
+    },
+    "/arrivals/{arrId}": {
+      "schema": { "$ref": "#/entities/Arrival" },
+      "description": "Новые поступления в коллекцию на главной странице"
+    }
+  }
+}

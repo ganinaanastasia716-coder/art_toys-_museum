@@ -1,0 +1,105 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Запрет по умолчанию для любых неописанных путей
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function isIsoDateStr(val) {
+      return val is string && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isOptStr(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidExhibition(data, expoId) {
+      return data.keys().hasAll(['id', 'title', 'date_start', 'created_at', 'updated_at'])
+        && data.keys().hasOnly(['id', 'title', 'city', 'note', 'handle', 'date_start', 'date_end', 'photo_path', 'created_at', 'updated_at'])
+        && data.id is string && data.id == expoId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && isOptStr(data, 'city', 80)
+        && isOptStr(data, 'note', 300)
+        && isOptStr(data, 'handle', 120)
+        && isIsoDateStr(data.date_start)
+        && (!('date_end' in data) || data.date_end == '' || isIsoDateStr(data.date_end))
+        && isOptStr(data, 'photo_path', 300)
+        && data.created_at is string && data.created_at.size() >= 1 && data.created_at.size() <= 40
+        && data.updated_at is string && data.updated_at.size() >= 1 && data.updated_at.size() <= 40;
+    }
+
+    function isValidArrival(data, arrId) {
+      return data.keys().hasAll(['id', 'title', 'created_at', 'updated_at'])
+        && data.keys().hasOnly(['id', 'title', 'note', 'photo_path', 'created_at', 'updated_at'])
+        && data.id is string && data.id == arrId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && isOptStr(data, 'note', 200)
+        && isOptStr(data, 'photo_path', 300)
+        && data.created_at is string && data.created_at.size() >= 1 && data.created_at.size() <= 40
+        && data.updated_at is string && data.updated_at.size() >= 1 && data.updated_at.size() <= 40;
+    }
+
+    // Публичное чтение каталога витрины и комнат музея
+    // Примечание: сервер Express использует клиентский SDK firebase/firestore/lite без Firebase Auth;
+    // проверка прав хранителя выполняется на уровне маршрутов adminOnly в server.js.
+    match /toy_models/{modelId} {
+      allow read: if true;
+      allow write: if true;
+    }
+    match /toy_items/{itemId} {
+      allow read: if true;
+      allow write: if true;
+    }
+    match /rooms/{roomId} {
+      allow read: if true;
+      allow write: if true;
+    }
+    match /packagings/{packagingId} {
+      allow read: if true;
+      allow write: if true;
+    }
+    match /movement_history/{historyId} {
+      allow read: if true;
+      allow write: if true;
+    }
+    match /media_files/{mediaId} {
+      allow read: if true;
+      allow write: if true;
+    }
+    match /wish_list/{wishId} {
+      allow read: if true;
+      allow write: if true;
+    }
+    match /arrivals/{arrId} {
+      allow get: if isValidId(arrId);
+      allow list: if true;
+      allow create: if isValidId(arrId) && isValidArrival(request.resource.data, arrId);
+      allow update: if isValidId(arrId)
+        && isValidArrival(request.resource.data, arrId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['id', 'title', 'note', 'photo_path', 'created_at', 'updated_at'])
+        && (!('id' in resource.data) || request.resource.data.id == resource.data.id)
+        && (!('created_at' in resource.data) || request.resource.data.created_at == resource.data.created_at);
+      allow delete: if isValidId(arrId);
+    }
+    match /exhibitions/{expoId} {
+      allow get: if isValidId(expoId);
+      allow list: if true;
+      allow create: if isValidId(expoId) && isValidExhibition(request.resource.data, expoId);
+      allow update: if isValidId(expoId)
+        && isValidExhibition(request.resource.data, expoId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['id', 'title', 'city', 'note', 'handle', 'date_start', 'date_end', 'photo_path', 'created_at', 'updated_at'])
+        && (!('id' in resource.data) || request.resource.data.id == resource.data.id)
+        && (!('created_at' in resource.data) || request.resource.data.created_at == resource.data.created_at);
+      allow delete: if isValidId(expoId);
+    }
+    match /system_meta/{metaId} {
+      allow read: if true;
+      allow write: if true;
+    }
+  }
+}

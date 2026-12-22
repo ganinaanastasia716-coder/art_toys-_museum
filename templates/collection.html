@@ -1,0 +1,622 @@
+{% extends "base.html" %}
+{% block title %}Collection Catalog &amp; Search — ART TOYS MUSEUM{% endblock %}
+
+{% block content %}
+<div class="page catalog-page">
+  <div class="catalog-top-row">
+    <a class="back-link" href="/"><span>←</span> Home</a>
+  </div>
+
+  <header class="page-header-editorial">
+    <div>
+      <p class="eyebrow">PERMANENT COLLECTION · ARCHIVE</p>
+      <h1>Museum Collection</h1>
+      <p class="lead-m">Search and filter the permanent archive of designer vinyl, art sculptures, and rare editions.</p>
+    </div>
+    <div class="page-header-meta">
+      <strong>{{ total_items_count }}</strong>
+      <span>exhibits in archive</span>
+    </div>
+  </header>
+
+
+  <!-- Панель ручного многоуровневого фильтра (Кнопки для ввода текста по фильтру) -->
+  <section class="manual-filter-matrix">
+    <!-- Сводная статистика фонда музея (виджет над строкой поиска) -->
+    <div class="museum-summary-stats-widget" role="region" aria-label="Collection summary statistics">
+      <div class="stat-pills-group">
+        <div class="stat-pill-item">
+          <div class="stat-pill-icon" aria-hidden="true">◈</div>
+          <div class="stat-pill-content">
+            <span class="stat-pill-value">{{ total_items_count }}</span>
+            <span class="stat-pill-label">Exhibits in collection</span>
+          </div>
+        </div>
+        <div class="stat-pill-divider" aria-hidden="true"></div>
+        <div class="stat-pill-item">
+          <div class="stat-pill-icon" aria-hidden="true">★</div>
+          <div class="stat-pill-content">
+            <span class="stat-pill-value">{{ active_brands_count }}</span>
+            <span class="stat-pill-label">Active brands</span>
+          </div>
+        </div>
+      </div>
+      <div class="stat-pill-badge" title="Museum archive registry is synchronized">
+        <span class="live-dot" aria-hidden="true"></span>
+        <span>Archive Registry</span>
+      </div>
+    </div>
+
+    <form class="manual-filter-form" id="manualFilterForm" action="/collection" method="get">
+      
+      <!-- Основная поисковая строка архива -->
+      <div class="filter-main-search-row">
+        <div class="filter-input-wrap">
+          <span class="filter-search-glyph">◈</span>
+          <input
+            type="search"
+            name="q"
+            id="searchInput"
+            value="{{ q or '' }}"
+            placeholder="Inventory number (PM-TOY-...), title, series, artist, or keyword…"
+            autocomplete="off"
+            aria-label="Search the archive"
+            oninput="handleCollectionSearchInput(this.value)"
+          >
+          {% if q or name or size or brand or city or hall or material or condition or release_year %}
+          <a href="/collection" class="filter-clear-cross" title="Reset all filters">✕</a>
+          {% endif %}
+          <div id="collectionSearchSuggestions" class="search-live-suggestions" style="display: none;"></div>
+        </div>
+        <button type="submit" class="primary filter-submit-btn">
+          <span>Search Archive</span>
+        </button>
+      </div>
+
+      <!-- Панель выпадающих фильтров поиска -->
+      <div class="collection-filter-dropdowns-grid" aria-label="Filter options">
+        <div class="filter-select-group">
+          <label for="filterBrand">Brand / Maker</label>
+          <select name="brand" id="filterBrand" onchange="handleFilterSelectChange()">
+            <option value="">All brands</option>
+            {% for b in filterOptions.brands %}
+            <option value="{{ b }}" {% if brand == b %}selected{% endif %}>{{ b }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="filter-select-group">
+          <label for="filterHall">Gallery Hall</label>
+          <select name="hall" id="filterHall" onchange="handleFilterSelectChange()">
+            <option value="">All halls</option>
+            {% for h in filterOptions.halls %}
+            <option value="{{ h }}" {% if hall == h %}selected{% endif %}>{{ h }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="filter-select-group">
+          <label for="filterName">Exhibit Name</label>
+          <select name="name" id="filterName" onchange="handleFilterSelectChange()">
+            <option value="">All names</option>
+            {% for n in filterOptions.names %}
+            <option value="{{ n }}" {% if name == n %}selected{% endif %}>{{ n }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="filter-select-group">
+          <label for="filterSize">Size / Format</label>
+          <select name="size" id="filterSize" onchange="handleFilterSelectChange()">
+            <option value="">All sizes</option>
+            {% for s in filterOptions.sizes %}
+            <option value="{{ s }}" {% if size == s %}selected{% endif %}>{{ s }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="filter-select-group">
+          <label for="filterSort">Sort By</label>
+          <select name="sort" id="filterSort" onchange="handleFilterSelectChange()">
+            <option value="recently_added" {% if sort == 'recently_added' or not sort or sort == 'recent' %}selected{% endif %}>Recently Added</option>
+            <option value="name" {% if sort == 'name' or sort == 'name_asc' %}selected{% endif %}>Name (A–Z)</option>
+            <option value="brand" {% if sort == 'brand' or sort == 'brand_asc' %}selected{% endif %}>Brand</option>
+            <option value="year_desc" {% if sort == 'year_desc' %}selected{% endif %}>Release Year</option>
+            <option value="inv_asc" {% if sort == 'inv_asc' %}selected{% endif %}>Inventory Number</option>
+          </select>
+        </div>
+      </div>
+
+
+      {% if hasActiveFilter %}
+      <!-- Полоса активных фильтров -->
+      <div class="filter-actions-bar" style="margin-top: 14px;">
+        <div class="active-chips-summary">
+          <span class="chips-label">Active filters:</span>
+          {% if q %}<span class="active-badge">Search: “{{ q }}” <a href="/collection?name={{ name|urlencode }}&size={{ size|urlencode }}&brand={{ brand|urlencode }}&hall={{ hall|urlencode }}&sort={{ sort|urlencode }}" title="Remove filter">✕</a></span>{% endif %}
+          {% if name %}<span class="active-badge">Name: {{ name }} <a href="/collection?q={{ q|urlencode }}&size={{ size|urlencode }}&brand={{ brand|urlencode }}&hall={{ hall|urlencode }}&sort={{ sort|urlencode }}" title="Remove filter">✕</a></span>{% endif %}
+          {% if size %}<span class="active-badge">Size: {{ size }} <a href="/collection?q={{ q|urlencode }}&name={{ name|urlencode }}&brand={{ brand|urlencode }}&hall={{ hall|urlencode }}&sort={{ sort|urlencode }}" title="Remove filter">✕</a></span>{% endif %}
+          {% if brand %}<span class="active-badge">Brand: {{ brand }} <a href="/collection?q={{ q|urlencode }}&name={{ name|urlencode }}&size={{ size|urlencode }}&hall={{ hall|urlencode }}&sort={{ sort|urlencode }}" title="Remove filter">✕</a></span>{% endif %}
+          {% if hall %}<span class="active-badge">Hall: {{ hall }} <a href="/collection?q={{ q|urlencode }}&name={{ name|urlencode }}&size={{ size|urlencode }}&brand={{ brand|urlencode }}&sort={{ sort|urlencode }}" title="Remove filter">✕</a></span>{% endif %}
+          {% if sort and sort != 'recently_added' and sort != 'relevance' %}<span class="active-badge">Sort: {% if sort == 'name' or sort == 'name_asc' %}Name{% elif sort == 'brand' or sort == 'brand_asc' %}Brand{% elif sort == 'year_desc' %}Release Year{% elif sort == 'inv_asc' %}Inventory Number{% else %}{{ sort }}{% endif %} <a href="/collection?q={{ q|urlencode }}&name={{ name|urlencode }}&size={{ size|urlencode }}&brand={{ brand|urlencode }}&hall={{ hall|urlencode }}" title="Reset sort">✕</a></span>{% endif %}
+        </div>
+
+        <div class="filter-btns-group">
+          <a href="/collection" class="reset-filter-btn">Reset all filters</a>
+        </div>
+      </div>
+      {% endif %}
+
+    </form>
+  </section>
+
+  <!-- СЕКЦИЯ ВЫДАЧИ РЕЗУЛЬТАТОВ -->
+  <div class="results-meta-header" id="collectionMetaHeader">
+    <div class="results-meta-title">
+      <span class="results-badge-count" id="resultsBadgeCount">{{ total }}</span>
+      <h3 id="resultsMetaTitle">{% if hasActiveFilter %}Matching Exhibits{% else %}Museum Collection Exhibits{% endif %}</h3>
+    </div>
+    <p class="results-meta-info" id="resultsMetaInfo">
+      {% if hasActiveFilter %}
+      Showing exact matches from the archive registry for your selected criteria
+      {% else %}
+      Physical exhibits in the permanent collection of ART TOYS MUSEUM
+      {% endif %}
+    </p>
+  </div>
+
+  <!-- Индикатор загрузки поиска и фильтрации (Loading Spinner) -->
+  <div id="collectionLoadingBanner" class="collection-loading-banner" style="display: none;">
+    <div class="collection-loading-spinner"></div>
+    <span>Searching and filtering exhibits…</span>
+  </div>
+
+  <!-- Элегантный скелетон-индикатор загрузки коллекции (Skeleton Loader) -->
+  <div class="results-grid skeleton-grid" id="collectionSkeletonGrid" aria-hidden="true" style="display: none;">
+    {% for i in [1, 2, 3, 4, 5, 6] %}
+    <div class="catalog-card skeleton-card">
+      <div class="skeleton-thumb-shimmer" style="height: 280px; min-height: 280px;">
+        <span class="skeleton-shimmer-badge"></span>
+        <span class="skeleton-shimmer-qr"></span>
+        <div class="skeleton-shimmer-figure" aria-hidden="true"></div>
+      </div>
+      <div class="card-info">
+        <div class="skeleton-line skeleton-brand-line"></div>
+        <div class="skeleton-line skeleton-title-line"></div>
+        <div class="skeleton-chips-wrap">
+          <div class="skeleton-chip-item"></div>
+          <div class="skeleton-chip-item short"></div>
+          <div class="skeleton-chip-item"></div>
+        </div>
+        <div class="skeleton-line skeleton-location-line"></div>
+        <div class="skeleton-action-row">
+          <div class="skeleton-btn-box"></div>
+          <div class="skeleton-link-box"></div>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="results-grid results-grid-fade" id="collectionRealGrid">
+    {% for toy in toys %}
+    <a class="catalog-card" href="/toy/{{ toy.id }}">
+      <div class="card-thumb img-loading" style="position: relative; width: 100%; height: 280px; min-height: 280px; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 12px; box-sizing: border-box;">
+        {% if toy.image_path %}
+        <img
+          src="{{ toy.image_path | photo_url }}"
+          alt="{{ toy.name }}"
+          loading="lazy"
+          class="card-img"
+          style="width: 100%; height: 100%; max-width: 100%; max-height: 100%; object-fit: contain !important; object-position: center; display: block;"
+          onload="this.classList.add('loaded'); this.parentElement.classList.remove('img-loading');"
+          onerror="this.parentElement.classList.remove('img-loading');"
+        >
+        {% else %}
+        <span class="card-thumb-empty">◈</span>
+        {% endif %}
+        {% if isAdmin and toy.inventory_number %}
+        <span class="card-inv-badge">{{ toy.inventory_number }}</span>
+        {% endif %}
+        {% if isAdmin and toy.has_duplicates %}
+        <span class="card-dup-badge" style="position:absolute; top:8px; left:8px; z-index:2; font-size:10px; padding:3px 8px; border-radius:99px; background:var(--lilac); color:#fff; font-weight:600;">
+          Дубликаты ({{ toy.duplicates_count }})
+        </span>
+        {% endif %}
+        {% if isAdmin %}
+        <button
+          type="button"
+          class="card-thumb-edit-btn"
+          onclick="event.preventDefault(); event.stopPropagation(); var ret=window.location.pathname+window.location.search+window.location.hash; try{sessionStorage.setItem('ptm_collection_return_scroll',JSON.stringify({url:window.location.pathname+window.location.search,y:window.scrollY,toyId:'{{ toy.id }}',ts:Date.now()}));}catch(e){} window.location.href='/admin?edit={{ toy.id }}&return='+encodeURIComponent(ret);"
+          title="Редактировать карточку в панели хранителя"
+          aria-label="Редактировать"
+          style="position:absolute; bottom:8px; left:8px; z-index:3; display:inline-flex; align-items:center; gap:4px; padding:5px 10px; border-radius:99px; border:1px solid rgba(31,36,48,0.18); background:rgba(255,255,255,0.94); color:var(--text); font-size:11px; font-weight:600; cursor:pointer; box-shadow:0 2px 8px rgba(0,0,0,0.08);"
+        >
+          <span aria-hidden="true">✎</span>
+          <span>Ред.</span>
+        </button>
+        {% endif %}
+        <button
+          type="button"
+          class="card-thumb-qr-btn"
+          onclick="openCatalogQRModal(event, '{{ toy.id }}', '{{ (toy.inventory_number or '')|escape }}', '{{ (toy.name or '')|escape }}', '{{ (toy.brand or '')|escape }}')"
+          title="Generate QR Code"
+          aria-label="Generate QR Code"
+        >
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7"></rect>
+            <rect x="14" y="3" width="7" height="7"></rect>
+            <rect x="14" y="14" width="7" height="7"></rect>
+            <rect x="3" y="14" width="7" height="7"></rect>
+            <path d="M7 7h.01M17 7h.01M7 17h.01M17 17h.01"></path>
+          </svg>
+          <span>QR</span>
+        </button>
+      </div>
+
+      <div class="card-info">
+        <div class="card-brand">{{ toy.brand or 'Designer Toy' }}</div>
+        <h3 class="card-title">{{ toy.name or 'Untitled' }}</h3>
+
+        <div class="card-meta-chips">
+          {% if isAdmin and toy.has_duplicates %}<span class="mini-chip" style="background:rgba(89,81,166,0.1); border:1px solid rgba(89,81,166,0.3); color:var(--lilac);">Есть дубликаты ({{ toy.duplicates_count }} экз.)</span>{% endif %}
+          {% if isAdmin %}{% if toy.has_box == true %}<span class="mini-chip" style="background:rgba(28,124,102,0.09); color:var(--mint); border-color:rgba(28,124,102,0.3);">📦 Коробка</span>{% elif toy.has_box == false %}<span class="mini-chip" style="background:rgba(179,38,30,0.08); color:#b3261e; border-color:rgba(179,38,30,0.3);">📦 Без коробки</span>{% endif %}{% endif %}
+          {% if toy.toy_type %}<span class="mini-chip type-chip">{{ toy.toy_type }}</span>{% endif %}
+          {% if toy.height %}<span class="mini-chip">{{ toy.height }}</span>{% endif %}
+          {% if toy.rarity %}<span class="mini-chip rarity-mini">{{ toy.rarity }}</span>{% endif %}
+          {% if toy.release_year %}<span class="mini-chip">{{ toy.release_year }}</span>{% endif %}
+        </div>
+
+        <div class="card-location">
+          <span>◈</span> {{ toy.city or 'Depository' }} · {{ toy.hall or toy.location or 'Gallery Hall' }}
+        </div>
+
+        <div class="card-action-row">
+          <button
+            type="button"
+            class="catalog-generate-qr-btn"
+            onclick="openCatalogQRModal(event, '{{ toy.id }}', '{{ (toy.inventory_number or '')|escape }}', '{{ (toy.name or '')|escape }}', '{{ (toy.brand or '')|escape }}')"
+            title="Generate QR Code"
+          >
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="7" height="7"></rect>
+              <rect x="14" y="3" width="7" height="7"></rect>
+              <rect x="14" y="14" width="7" height="7"></rect>
+              <rect x="3" y="14" width="7" height="7"></rect>
+              <path d="M7 7h.01M17 7h.01M7 17h.01M17 17h.01"></path>
+            </svg>
+            <span>Generate QR Code</span>
+          </button>
+          {% if isAdmin and toy.market_price %}
+          <span class="card-price">{{ toy.market_price }} {{ toy.currency or 'USD' }}</span>
+          {% else %}
+          <span class="card-open-link">Details →</span>
+          {% endif %}
+        </div>
+      </div>
+    </a>
+    {% else %}
+    <div class="empty catalog-empty">
+      <span class="empty-glyph">◈</span>
+      <h3>No exhibits match your filters</h3>
+      <p>
+        No exhibits in the registry match your current search criteria. Try broadening your filters or clearing the search query.
+      </p>
+      <a href="/collection" class="primary" style="margin-top:14px;">Reset filters</a>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- Пагинация результатов -->
+  <div id="collectionPaginationWrap">
+    {% if pages > 1 %}
+    <nav class="catalog-pagination" aria-label="Pagination" style="display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 20px;">
+      {% if page > 1 %}
+      <a class="page-nav-btn" href="/collection?page={{ page-1 }}&q={{ q|urlencode }}&name={{ name|urlencode }}&size={{ size|urlencode }}&brand={{ brand|urlencode }}&city={{ city|urlencode }}&hall={{ hall|urlencode }}&material={{ material|urlencode }}&condition={{ condition|urlencode }}&release_year={{ release_year|urlencode }}&sort={{ sort|urlencode }}">« Prev</a>
+      {% endif %}
+
+      {% for p in range(1, pages + 1) %}
+        {% if p == page %}
+          <span class="page-current-number">{{ p }}</span>
+        {% else %}
+          <a class="page-nav-btn" href="/collection?page={{ p }}&q={{ q|urlencode }}&name={{ name|urlencode }}&size={{ size|urlencode }}&brand={{ brand|urlencode }}&city={{ city|urlencode }}&hall={{ hall|urlencode }}&material={{ material|urlencode }}&condition={{ condition|urlencode }}&release_year={{ release_year|urlencode }}&sort={{ sort|urlencode }}">{{ p }}</a>
+        {% endif %}
+      {% endfor %}
+
+      {% if page < pages %}
+      <a class="page-nav-btn" href="/collection?page={{ page+1 }}&q={{ q|urlencode }}&name={{ name|urlencode }}&size={{ size|urlencode }}&brand={{ brand|urlencode }}&city={{ city|urlencode }}&hall={{ hall|urlencode }}&material={{ material|urlencode }}&condition={{ condition|urlencode }}&release_year={{ release_year|urlencode }}&sort={{ sort|urlencode }}">Next »</a>
+      {% endif %}
+    </nav>
+    {% endif %}
+  </div>
+
+
+  <script>
+  let collectionSearchTimer = null;
+  async function handleCollectionSearchInput(val) {
+    clearTimeout(collectionSearchTimer);
+    const container = document.getElementById('collectionSearchSuggestions');
+    if (!container) return;
+
+    const q = val.trim();
+    if (q.length < 2) {
+      container.style.display = 'none';
+      container.innerHTML = '';
+      return;
+    }
+
+    // Show loading spinner & skeleton screen immediately
+    container.innerHTML = `
+      <div class="suggestions-loading-state">
+        <div class="suggestions-loading-header">
+          <div class="suggestions-spinner"></div>
+          <span>Searching the collection…</span>
+        </div>
+        <div class="suggestion-skeleton-item">
+          <div class="suggestion-skeleton-thumb"></div>
+          <div class="suggestion-skeleton-lines">
+            <div class="skeleton-line" style="width: 70%; height: 12px;"></div>
+            <div class="skeleton-line" style="width: 45%; height: 9px;"></div>
+          </div>
+        </div>
+        <div class="suggestion-skeleton-item">
+          <div class="suggestion-skeleton-thumb"></div>
+          <div class="suggestion-skeleton-lines">
+            <div class="skeleton-line" style="width: 85%; height: 12px;"></div>
+            <div class="skeleton-line" style="width: 35%; height: 9px;"></div>
+          </div>
+        </div>
+        <div class="suggestion-skeleton-item">
+          <div class="suggestion-skeleton-thumb"></div>
+          <div class="suggestion-skeleton-lines">
+            <div class="skeleton-line" style="width: 55%; height: 12px;"></div>
+            <div class="skeleton-line" style="width: 50%; height: 9px;"></div>
+          </div>
+        </div>
+      </div>
+    `;
+    container.style.display = 'flex';
+
+    collectionSearchTimer = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/search/suggestions?q=${encodeURIComponent(q)}`);
+        const data = await res.json();
+        if (data && data.suggestions && data.suggestions.length > 0) {
+          container.innerHTML = data.suggestions.map(t => `
+            <a href="/toy/${t.id}" class="suggestion-item">
+              <div class="sugg-thumb">
+                ${t.image_path ? `<img src="/photos/${t.image_path}" style="width:100%;height:100%;object-fit:cover;" loading="lazy">` : '<span>🧸</span>'}
+              </div>
+              <div style="flex:1;min-width:0;">
+                <div style="font-size:13px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${t.name || 'Untitled'}</div>
+                <div style="font-size:11px;color:var(--mint);">${t.inventory_number || ''} ${t.brand ? '· ' + t.brand : ''}</div>
+              </div>
+            </a>
+          `).join('');
+          container.style.display = 'flex';
+        } else {
+          container.innerHTML = '<div style="padding:14px;text-align:center;font-size:12.5px;color:var(--muted);">No matches found in the collection</div>';
+          container.style.display = 'flex';
+        }
+      } catch(e) {
+        container.style.display = 'none';
+      }
+    }, 180);
+  }
+
+  function showCollectionSkeleton() {
+    const realGrid = document.getElementById('collectionRealGrid');
+    const skeletonGrid = document.getElementById('collectionSkeletonGrid');
+    const loadingBanner = document.getElementById('collectionLoadingBanner');
+    const submitBtn = document.querySelector('.filter-submit-btn');
+    const badge = document.getElementById('resultsBadgeCount');
+
+    if (submitBtn) {
+      submitBtn.classList.add('is-loading');
+    }
+    if (loadingBanner) {
+      loadingBanner.style.display = 'flex';
+    }
+    if (badge) {
+      badge.innerHTML = '<span class="skeleton-badge-pulse">…</span>';
+    }
+    if (skeletonGrid) {
+      skeletonGrid.style.display = 'grid';
+      skeletonGrid.setAttribute('aria-hidden', 'false');
+    }
+    if (realGrid) {
+      realGrid.style.display = 'none';
+    }
+  }
+
+  function hideCollectionSkeleton() {
+    const realGrid = document.getElementById('collectionRealGrid');
+    const skeletonGrid = document.getElementById('collectionSkeletonGrid');
+    const loadingBanner = document.getElementById('collectionLoadingBanner');
+    const submitBtn = document.querySelector('.filter-submit-btn');
+
+    if (submitBtn) {
+      submitBtn.classList.remove('is-loading');
+    }
+    if (loadingBanner) {
+      loadingBanner.style.display = 'none';
+    }
+    if (skeletonGrid) {
+      skeletonGrid.style.display = 'none';
+      skeletonGrid.setAttribute('aria-hidden', 'true');
+    }
+    if (realGrid) {
+      realGrid.style.display = 'grid';
+      realGrid.style.opacity = '1';
+      realGrid.style.pointerEvents = 'auto';
+      realGrid.classList.remove('results-grid-fade');
+      // trigger reflow
+      void realGrid.offsetWidth;
+      realGrid.classList.add('results-grid-fade');
+    }
+  }
+
+  // Smooth AJAX-driven catalog filtering with skeleton loader
+  async function fetchCollectionResults(url, pushState = true) {
+    const suggContainer = document.getElementById('collectionSearchSuggestions');
+    if (suggContainer) suggContainer.style.display = 'none';
+    showCollectionSkeleton();
+    const startTime = Date.now();
+    try {
+      const response = await fetch(url, {
+        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+      });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      const htmlText = await response.text();
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(htmlText, 'text/html');
+
+      // Keep skeleton visible for at least 320ms to allow smooth visual perception of the shimmer
+      const elapsed = Date.now() - startTime;
+      const delay = Math.max(0, 320 - elapsed);
+      if (delay > 0) {
+        await new Promise(r => setTimeout(r, delay));
+      }
+
+      // Update Real Grid
+      const newRealGrid = doc.getElementById('collectionRealGrid');
+      const currentRealGrid = document.getElementById('collectionRealGrid');
+      if (newRealGrid && currentRealGrid) {
+        currentRealGrid.innerHTML = newRealGrid.innerHTML;
+      }
+
+      // Update Pagination
+      const newPag = doc.getElementById('collectionPaginationWrap');
+      const currentPag = document.getElementById('collectionPaginationWrap');
+      if (newPag && currentPag) {
+        currentPag.innerHTML = newPag.innerHTML;
+      }
+
+      // Update Meta Header
+      const newMeta = doc.getElementById('collectionMetaHeader');
+      const currentMeta = document.getElementById('collectionMetaHeader');
+      if (newMeta && currentMeta) {
+        currentMeta.innerHTML = newMeta.innerHTML;
+      }
+
+      // Update Active Filter Bar if exists
+      const newFilterBar = doc.querySelector('.filter-actions-bar');
+      const currentFilterBar = document.querySelector('.filter-actions-bar');
+      const formEl = document.getElementById('manualFilterForm');
+      if (newFilterBar) {
+        if (currentFilterBar) {
+          currentFilterBar.outerHTML = newFilterBar.outerHTML;
+        } else if (formEl) {
+          formEl.insertAdjacentHTML('beforeend', newFilterBar.outerHTML);
+        }
+      } else if (currentFilterBar) {
+        currentFilterBar.remove();
+      }
+
+
+      if (pushState && window.history && window.history.pushState) {
+        window.history.pushState(null, '', url);
+      }
+
+      initProgressiveImages();
+    } catch (err) {
+      console.warn('AJAX filter fallback to navigation:', err);
+      window.location.href = url;
+      return;
+    } finally {
+      hideCollectionSkeleton();
+    }
+  }
+
+  function triggerFilterSubmit() {
+    const form = document.getElementById('manualFilterForm');
+    if (!form) return;
+    const formData = new FormData(form);
+    const params = new URLSearchParams();
+    for (const [key, value] of formData.entries()) {
+      if (value) params.set(key, value);
+    }
+    const url = '/collection?' + params.toString();
+    fetchCollectionResults(url);
+  }
+
+  function handleFilterSelectChange() {
+    triggerFilterSubmit();
+  }
+
+  function setFilter(inputId, value) {
+    const input = document.getElementById(inputId);
+    if (input) {
+      if (input.value === value) {
+        input.value = '';
+      } else {
+        input.value = value;
+      }
+    }
+    triggerFilterSubmit();
+  }
+
+  function initProgressiveImages() {
+    document.querySelectorAll('.card-thumb img').forEach(img => {
+      if (img.complete && img.naturalHeight > 0) {
+        img.classList.add('loaded');
+        if (img.parentElement) img.parentElement.classList.remove('img-loading');
+      }
+    });
+  }
+
+  // Intercept collection filter form
+  document.addEventListener('DOMContentLoaded', () => {
+    initProgressiveImages();
+
+    const form = document.getElementById('manualFilterForm');
+    if (form) {
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        triggerFilterSubmit();
+      });
+    }
+
+    // Intercept clicks on filter chips and pagination links
+    document.addEventListener('click', (e) => {
+      const target = e.target.closest('.filter-chip-btn, .page-nav-btn, .filter-clear-cross, .reset-filter-btn, .active-badge a');
+      if (target && target.getAttribute('href') && target.getAttribute('href').startsWith('/collection')) {
+        if (!e.ctrlKey && !e.metaKey && !e.shiftKey && e.button === 0) {
+          e.preventDefault();
+          fetchCollectionResults(target.getAttribute('href'));
+        }
+      }
+    });
+
+    window.addEventListener('popstate', () => {
+      fetchCollectionResults(window.location.href, false);
+    });
+
+    document.addEventListener('click', (e) => {
+      const container = document.getElementById('collectionSearchSuggestions');
+      const input = document.getElementById('searchInput');
+      if (container && !container.contains(e.target) && e.target !== input) {
+        container.style.display = 'none';
+      }
+    });
+
+    try {
+      const rawRet = sessionStorage.getItem('ptm_collection_return_scroll');
+      if (rawRet) {
+        const ret = JSON.parse(rawRet);
+        const curUrl = window.location.pathname + window.location.search;
+        if (ret && ret.url === curUrl && (Date.now() - (ret.ts || 0)) < 10 * 60 * 1000) {
+          sessionStorage.removeItem('ptm_collection_return_scroll');
+          if (typeof ret.y === 'number' && ret.y > 0) {
+            requestAnimationFrame(() => {
+              setTimeout(() => window.scrollTo(0, ret.y), 60);
+            });
+          }
+        }
+      }
+    } catch (e) {}
+  });
+  </script>
+</div>
+
+{% endblock %}

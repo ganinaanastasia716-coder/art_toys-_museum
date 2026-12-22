@@ -1,0 +1,46 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Публичное чтение каталога витрины и комнат музея
+    match /toy_models/{modelId} {
+      allow read: if true;
+      allow write: if true;
+    }
+    match /toy_items/{itemId} {
+      allow read: if true;
+      allow write: if true;
+    }
+    match /rooms/{roomId} {
+      allow read: if true;
+      allow write: if true;
+    }
+    match /packagings/{packagingId} {
+      allow read: if true;
+      allow write: if true;
+    }
+    match /movement_history/{historyId} {
+      allow read: if true;
+      allow write: if true;
+    }
+    match /media_files/{mediaId} {
+      allow read: if true;
+      allow write: if true;
+    }
+    match /wish_list/{wishId} {
+      allow read: if true;
+      allow write: if true;
+    }
+    match /arrivals/{arrId} {
+      allow read: if true;
+      allow write: if true;
+    }
+    match /exhibitions/{expoId} {
+      allow read: if true;
+      allow write: if true;
+    }
+    match /system_meta/{metaId} {
+      allow read: if true;
+      allow write: if true;
+    }
+  }
+}

@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#FFFFFF">
+  <meta name="description" content="Digital collectible designer toy museum catalog with visual scanner, research dossier, and exhibit management.">
+  <meta property="og:title" content="ART TOYS MUSEUM">
+  <meta property="og:description" content="Digital collectible designer toy museum catalog with visual scanner, research dossier, and exhibit management.">
+  <title>{% block title %}ART TOYS MUSEUM · Contemporary Designer Vinyl &amp; Art Sculptures{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,700;1,400&family=Inter:wght@300;400;500;600&family=Onest:wght@400;500;600&family=Unbounded:wght@900&display=swap">
+  <link rel="stylesheet" href="{{url_for('static',filename='style.css')}}">
+  <link rel="stylesheet" href="{{url_for('static',filename='museum.css')}}">
+  <script>(function(){function s(){var w=document.documentElement.clientWidth;if(w)document.documentElement.style.setProperty('--vw',w+'px');}s();addEventListener('resize',s);addEventListener('orientationchange',function(){setTimeout(s,100);});document.addEventListener('DOMContentLoaded',s);})();</script>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script>
+    if(window.Telegram&&window.Telegram.WebApp){
+      try{window.Telegram.WebApp.ready();window.Telegram.WebApp.expand();}catch(e){}
+      {% if not isAdmin %}
+      if(window.Telegram.WebApp.initData&&!sessionStorage.getItem('tg_keeper_checked')){
+        sessionStorage.setItem('tg_keeper_checked','1');
+        fetch('/api/tg/keeper-auth',{
+          method:'POST',
+          credentials:'include',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({initData:window.Telegram.WebApp.initData})
+        }).then(r=>r.json()).then(d=>{if(d&&d.ok){location.reload();}}).catch(function(){});
+      }
+      {% else %}
+      sessionStorage.setItem('tg_keeper_checked','1');
+      {% endif %}
+    }
+  </script>
+</head>
+<body>
+  <div class="ambient ambient-a"></div>
+  <div class="ambient ambient-b"></div>
+  <div class="shell{% if request.path == '/' %} is-home{% endif %}">
+    <header class="topbar">
+      <nav class="tb-links" aria-label="Sections">
+        {% if request.path != '/' %}<a href="/">Home</a>{% endif %}
+        <a class="{% if request.path.startswith('/collection') or request.path.startswith('/toy/') %}active{% endif %}" href="/collection">Collection</a>
+        <a href="/#about">About</a>
+        <a href="/#exhibitions">Exhibitions</a>
+        <a href="/#visit">Tours</a>
+      </nav>
+      <div class="tb-right">
+        <a class="tb-map{% if request.path.startswith('/map') %} active{% endif %}" href="/map">Map</a>
+        <a class="tb-scan{% if request.path.startswith('/scan') %} active{% endif %}" href="/scan">Scanner</a>
+        <div class="tb-lang" role="group" aria-label="Language">
+          <a href="/lang/en?next={{ (request.originalUrl or request.path or '/') | urlencode }}" class="{% if lang != 'ru' %}active{% endif %}" hreflang="en" title="English">EN</a>
+          <a href="/lang/ru?next={{ (request.originalUrl or request.path or '/') | urlencode }}" class="{% if lang == 'ru' %}active{% endif %}" hreflang="ru" title="Русский">RU</a>
+        </div>
+      </div>
+    </header>
+    <main>
+      {% set ms = get_flashed_messages() %}
+      {% if ms and ms.length %}<div class="flash">{{ms|join(' · ')}}</div>{% endif %}
+      {% block content %}{% endblock %}
+    </main>
+    {% if request.path != '/' %}
+    <footer class="site-foot site-foot-inner">
+      <div class="sf-brand"><span class="sf-mark">ART TOYS <b>MUSEUM</b></span><small>Museum of contemporary designer toys &amp; art sculptures</small></div>
+      <nav class="sf-links" aria-label="Sections"><a href="/collection">Collection</a><a href="/map">Map</a><a href="/scan">Scanner</a></nav>
+      <p class="sf-where">Phuket · Moscow · Saint Petersburg</p>
+    </footer>
+    <div class="foot-toys" aria-hidden="true"><img src="/static/images/footer_toys.jpg" alt="" loading="lazy"></div>
+    {% endif %}
+    <nav class="nav">
+      <a class="{% if request.path=='/' %}active{% endif %}" href="/"><span>⌂</span><small>Home</small></a>
+      <a class="{% if request.path.startswith('/collection') or request.path.startswith('/toy/') %}active{% endif %}" href="/collection"><span>▤</span><small>Collection</small></a>
+      <a class="{% if request.path.startswith('/map') %}active{% endif %}" href="/map">
+        <span class="nav-map-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"></polygon>
+            <line x1="9" y1="3" x2="9" y2="18"></line>
+            <line x1="15" y1="6" x2="15" y2="21"></line>
+          </svg>
+        </span>
+        <small>Map</small>
+      </a>
+      <a class="{% if request.path.startswith('/scan') %}active{% endif %}" href="/scan"><span>◎</span><small>Scanner</small></a>
+      <a class="{% if request.path.startswith('/admin') or request.path.startswith('/keeper') %}active{% endif %}" href="{% if isAdmin %}/admin{% else %}/admin/login{% endif %}"><span>♙</span><small>Keeper</small></a>
+    </nav>
+  </div>
+  {% include "_qr_modal.html" %}
+</body>
+</html>

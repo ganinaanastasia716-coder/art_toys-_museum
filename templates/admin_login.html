@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Паспорт хранителя · ART TOYS MUSEUM{% endblock %}
+{% block content %}
+<section class="page editorial-status-page">
+  <div class="login">
+    <p class="eyebrow">ЗАКРЫТЫЙ ДОСТУП</p>
+    <h1>Паспорт хранителя</h1>
+    <p class="muted">Войдите для управления музейным фондом, залами и каталогом.</p>
+    <form method="post" class="login-form">
+      <input type="password" name="password" placeholder="Пароль администратора" autocomplete="current-password" required>
+      <button type="submit" class="primary">Войти в реестр</button>
+    </form>
+    <small class="login-hint">Задаётся через переменную окружения ADMIN_PASSWORD.</small>
+  </div>
+</section>
+{% endblock %}

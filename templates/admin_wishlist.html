@@ -1,0 +1,1576 @@
+{% extends "base.html" %}
+{% block title %}Закупки и вишлист фонда · Панель хранителя · ART TOYS MUSEUM{% endblock %}
+
+{% block content %}
+<div class="page intake-page-ref" style="max-width: 1240px; width: 100%; margin: 0 auto; padding-bottom: 60px;">
+<style>
+.intake-top-row > div:last-child {
+  flex-wrap: nowrap !important;
+}
+.intake-top-row > div:last-child > span,
+.intake-top-row > div:last-child > a {
+  height: 30px !important;
+  box-sizing: border-box !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  line-height: 1 !important;
+  padding: 0 12px !important;
+  white-space: nowrap !important;
+  border-radius: 20px !important;
+}
+@media (max-width: 640px) {
+  .intake-top-row > div:last-child {
+    flex-wrap: wrap !important;
+  }
+  .intake-top-row > div:last-child > span {
+    white-space: normal !important;
+    height: auto !important;
+    padding: 6px 12px !important;
+    line-height: 1.25 !important;
+  }
+}
+</style>
+  <!-- Верхняя навигационная строка панели хранителя -->
+  <div class="intake-top-row" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px;">
+    <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+      <a class="back-link" href="/admin" style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--text); text-decoration: none; padding: 7px 14px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line);">
+        <span>📦</span> Хранилище
+      </a>
+      <a class="back-link" href="/scan" style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--gold); text-decoration: none; padding: 7px 14px; border-radius: 99px; background: var(--gold-bg); border: 1px solid var(--gold-line);">
+        <span>📷</span> Скан фонда
+      </a>
+      <a class="back-link" href="/admin/rooms" style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--text); text-decoration: none; padding: 7px 14px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line);">
+        <span>🏛</span> Залы музея
+      </a>
+      <a class="back-link" href="/admin/wishlist" style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: #FFFFFF; text-decoration: none; padding: 7px 14px; border-radius: 99px; background: var(--text); border: 1.5px solid var(--text);">
+        <span>🛍</span> Закупки
+      </a>
+    </div>
+
+    <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+      <span style="background: var(--mint-bg); border: 1px solid var(--mint-line); color: var(--mint); font-size: 11px; font-weight: 600; padding: 5px 12px; border-radius: 99px; display: inline-flex; align-items: center; gap: 6px;">
+        <span style="width: 7px; height: 7px; background: var(--mint); border-radius: 50%;"></span>
+        🔐 Режим хранителя: Закупки
+      </span>
+      <a href="/admin/logout" class="admin-btn" style="background: #FFFFFF; border: 1px solid var(--line); color: var(--muted); font-size: 11px; font-weight: 600; padding: 6px 12px; text-decoration: none; border-radius: 99px;">
+        Выйти
+      </a>
+    </div>
+  </div>
+
+  <!-- Заголовок раздела -->
+  <header style="margin-bottom: 24px;">
+    <div style="display: inline-flex; align-items: center; gap: 8px; margin-bottom: 10px;">
+      <span style="width: 7px; height: 7px; border-radius: 50%; background: var(--gold);"></span>
+      <span style="font-size: 11px; font-weight: 700; letter-spacing: 0.12em; color: var(--muted); text-transform: uppercase;">
+        КОМПЛЕКТОВАНИЕ ФОНДА · ТОЛЬКО ДЛЯ ХРАНИТЕЛЯ
+      </span>
+    </div>
+    <h1 style="font-family: var(--font-serif); font-size: clamp(30px, 4.2vw, 44px); font-weight: 400; line-height: 1.08; letter-spacing: -0.02em; color: var(--text); margin: 0 0 12px; padding-bottom: 14px; border-bottom: 1.5px solid var(--text); text-wrap: balance;">
+      Закупки и <span style="color: var(--gold);">вишлист</span>
+    </h1>
+  </header>
+
+  <!-- =========================================================================
+       ФИНАНСОВАЯ СТАТИСТИКА ЦЕН: ЗАКУПКИ И ХРАНЕНИЕ ФОНДА
+       ========================================================================= -->
+  {% if priceStats %}
+  <section class="price-stats-banner" style="margin-bottom: 24px; padding: 22px 24px; border-radius: 22px; background: #FFFFFF; border: 1px solid var(--line); box-shadow: var(--shadow-soft); height: auto !important; overflow: visible !important;">
+    
+    <!-- Верхняя плашка блока статистики: Заголовок и переключатель валюты -->
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid var(--line);">
+      <div>
+        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap;">
+          <span style="font-size: 10.5px; font-weight: 700; letter-spacing: 0.1em; color: var(--gold); text-transform: uppercase;">
+            📊 ФИНАНСОВАЯ АНАЛИТИКА ЦЕН · ДОСТУП ХРАНИТЕЛЯ
+          </span>
+          <span style="font-size: 11px; font-weight: 600; color: var(--mint); background: var(--mint-bg); border: 1px solid var(--mint-line); padding: 2px 9px; border-radius: 99px;">
+            Хранение & Закупки
+          </span>
+        </div>
+        <h2 style="font-family: var(--font-serif); font-weight: 500; font-size: clamp(20px, 2.4vw, 24px); line-height: 1.25; color: var(--text); margin: 0;">
+          Статистика по цене для закупок и уже на хранении
+        </h2>
+      </div>
+    
+      <!-- Переключатель валюты (USD / RUB) и кнопка раскрытия деталей -->
+      <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+        <div class="currency-toggle-group" style="display: inline-flex; background: var(--surface); padding: 3px; border-radius: 99px; border: 1px solid var(--line);">
+          <button type="button" id="currBtnUSD" onclick="setStatsCurrency('USD')" style="border: none; background: var(--text); color: #FFFFFF; font-size: 12px; font-weight: 700; padding: 6px 14px; border-radius: 99px; cursor: pointer; transition: all 0.2s;">
+            USD ($)
+          </button>
+          <button type="button" id="currBtnRUB" onclick="setStatsCurrency('RUB')" style="border: none; background: transparent; color: var(--muted); font-size: 12px; font-weight: 600; padding: 6px 14px; border-radius: 99px; cursor: pointer; transition: all 0.2s;">
+            RUB (₽)
+          </button>
+        </div>
+
+        <button type="button" onclick="toggleStatsDetails()" id="statsToggleDetailsBtn" style="display: inline-flex; align-items: center; gap: 6px; background: #FFFFFF; border: 1px solid var(--line); color: var(--text); font-size: 12px; font-weight: 600; padding: 6px 14px; border-radius: 99px; cursor: pointer; min-height: 34px;">
+          <span>Подробная раскладка</span>
+          <span id="statsToggleDetailsArrow">▼</span>
+        </button>
+      </div>
+    </div>
+    
+    <!-- 4 ключевые карточки финансовых показателей -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 14px;">
+
+      <!-- Карточка 1: Закупки: Активный бюджет -->
+      <div style="background: var(--gold-bg); border: 1px solid var(--gold-line); border-radius: 16px; padding: 16px;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; gap: 8px;">
+          <span style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; color: var(--gold);">
+            🛍 Закупки: Активный план
+          </span>
+          <span style="font-size: 11px; color: var(--text); background: #FFFFFF; border: 1px solid var(--line); padding: 2px 8px; border-radius: 99px; font-variant-numeric: tabular-nums; white-space: nowrap;">
+            {{ priceStats.wishlist.searching_count + priceStats.wishlist.negotiating_count }} лотов
+          </span>
+        </div>
+        
+        <div class="price-val-hero" style="font-size: 26px; font-weight: 800; color: var(--text); margin-bottom: 8px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums;">
+          <span class="price-toggle-val" data-usd="${{ priceStats.wishlist.active_budget_usd | format_money('USD') }}" data-rub="{{ priceStats.wishlist.active_budget_rub | format_money('RUB') }}">
+            ${{ priceStats.wishlist.active_budget_usd | format_money('USD') }}
+          </span>
+        </div>
+
+        <div style="font-size: 12px; color: var(--muted); line-height: 1.5; display: flex; flex-direction: column; gap: 3px;">
+          <div>
+            🔍 В поиске: <strong style="color: var(--text); font-variant-numeric: tabular-nums;" class="price-toggle-val" data-usd="${{ priceStats.wishlist.searching_usd | format_money('USD') }}" data-rub="{{ priceStats.wishlist.searching_rub | format_money('RUB') }}">${{ priceStats.wishlist.searching_usd | format_money('USD') }}</strong> ({{ priceStats.wishlist.searching_count }})
+          </div>
+          <div>
+            💬 Переговоры: <strong style="color: var(--text); font-variant-numeric: tabular-nums;" class="price-toggle-val" data-usd="${{ priceStats.wishlist.negotiating_usd | format_money('USD') }}" data-rub="{{ priceStats.wishlist.negotiating_rub | format_money('RUB') }}">${{ priceStats.wishlist.negotiating_usd | format_money('USD') }}</strong> ({{ priceStats.wishlist.negotiating_count }})
+          </div>
+          {% if priceStats.wishlist.bought_count > 0 %}
+          <div style="color: var(--mint); font-weight: 600;">
+            ✓ Уже куплено: <strong class="price-toggle-val" style="font-variant-numeric: tabular-nums;" data-usd="${{ priceStats.wishlist.bought_usd | format_money('USD') }}" data-rub="{{ priceStats.wishlist.bought_rub | format_money('RUB') }}">${{ priceStats.wishlist.bought_usd | format_money('USD') }}</strong> ({{ priceStats.wishlist.bought_count }})
+          </div>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- Карточка 2: Фонд на хранении: Рыночная оценка -->
+      <div style="background: var(--mint-bg); border: 1px solid var(--mint-line); border-radius: 16px; padding: 16px;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; gap: 8px;">
+          <span style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; color: var(--mint);">
+            🏛 На хранении: Стоимость
+          </span>
+          <span style="font-size: 11px; color: var(--mint); background: #FFFFFF; border: 1px solid var(--mint-line); padding: 2px 8px; border-radius: 99px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap;">
+            {{ priceStats.storage.total_count }} экспонатов
+          </span>
+        </div>
+
+        <div class="price-val-hero" style="font-size: 26px; font-weight: 800; color: var(--text); margin-bottom: 8px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums;">
+          <span class="price-toggle-val" data-usd="${{ priceStats.storage.total_market_usd | format_money('USD') }}" data-rub="{{ priceStats.storage.total_market_rub | format_money('RUB') }}">
+            ${{ priceStats.storage.total_market_usd | format_money('USD') }}
+          </span>
+        </div>
+
+        <div style="font-size: 12px; color: var(--muted); line-height: 1.5; display: flex; flex-direction: column; gap: 3px;">
+          <div>
+            Себестоимость приобретения: <strong style="color: var(--text); font-variant-numeric: tabular-nums;" class="price-toggle-val" data-usd="${{ priceStats.storage.total_purchase_usd | format_money('USD') }}" data-rub="{{ priceStats.storage.total_purchase_rub | format_money('RUB') }}">${{ priceStats.storage.total_purchase_usd | format_money('USD') }}</strong>
+          </div>
+          {% if priceStats.storage.roi_pct > 0 %}
+          <div style="color: var(--mint); font-weight: 600;" title="Формула: ((Оценка − Закупка) / Закупка) × 100%. Рассчитывается строго на базе полей в карточках экспонатов.">
+            Прирост стоимости (ROI): <strong style="font-variant-numeric: tabular-nums;">+{{ priceStats.storage.roi_pct }}%</strong> (+<span class="price-toggle-val" style="font-variant-numeric: tabular-nums;" data-usd="${{ priceStats.storage.gain_usd | format_money('USD') }}" data-rub="{{ priceStats.storage.gain_rub | format_money('RUB') }}">${{ priceStats.storage.gain_usd | format_money('USD') }}</span>)
+          </div>
+          <div style="font-size: 11px; color: var(--muted);">
+            💡 Разница: оценка фонда превышает сумму закупки на +{{ priceStats.storage.roi_pct }}%
+          </div>
+          {% else %}
+          <div>
+            Охват оценкой: <strong style="color: var(--text); font-variant-numeric: tabular-nums;">{{ priceStats.storage.coverage_market_pct }}%</strong> фонда
+          </div>
+          {% endif %}
+          <div>
+            Средний чек экспоната: <strong style="color: var(--text); font-variant-numeric: tabular-nums;" class="price-toggle-val" data-usd="${{ priceStats.storage.avg_market_usd | format_money('USD') }}" data-rub="{{ priceStats.storage.avg_market_rub | format_money('RUB') }}">${{ priceStats.storage.avg_market_usd | format_money('USD') }}</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- Карточка 3: Сводный баланс & Масштаб -->
+      <div style="background: var(--lilac-bg); border: 1px solid var(--lilac-line); border-radius: 16px; padding: 16px;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; gap: 8px;">
+          <span style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; color: var(--lilac);">
+            ⚖️ Баланс & Масштаб фонда
+          </span>
+          <span style="font-size: 11px; color: var(--lilac); background: #FFFFFF; border: 1px solid var(--lilac-line); padding: 2px 8px; border-radius: 99px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap;">
+            {{ priceStats.comparison.total_managed_units }} шт. всего
+          </span>
+        </div>
+
+        <div class="price-val-hero" style="font-size: 26px; font-weight: 800; color: var(--text); margin-bottom: 8px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums;">
+          <span class="price-toggle-val" data-usd="${{ priceStats.comparison.combined_total_usd | format_money('USD') }}" data-rub="{{ priceStats.comparison.combined_total_rub | format_money('RUB') }}">
+            ${{ priceStats.comparison.combined_total_usd | format_money('USD') }}
+          </span>
+        </div>
+
+        <div style="font-size: 12px; color: var(--muted); line-height: 1.5; display: flex; flex-direction: column; gap: 3px;">
+          <div>
+            В хранении: <strong style="color: var(--text); font-variant-numeric: tabular-nums;">{{ priceStats.comparison.storage_units }}</strong> · В плане: <strong style="color: var(--text); font-variant-numeric: tabular-nums;">{{ priceStats.comparison.wishlist_units }}</strong>
+          </div>
+          <div>
+            Нагрузка закупок на фонд: <strong style="color: var(--lilac); font-variant-numeric: tabular-nums;">{{ priceStats.comparison.expansion_ratio_pct }}%</strong>
+          </div>
+          <div>
+            Суммарный фонд (хранение + закупки)
+          </div>
+        </div>
+      </div>
+
+      <!-- Карточка 4: Приоритеты бюджета закупок -->
+      <div style="background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; gap: 8px;">
+          <span style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; color: var(--text);">
+            🎯 Приоритеты финансирования
+          </span>
+          <span style="font-size: 11px; color: var(--muted);">
+            Вишлист
+          </span>
+        </div>
+
+        <div style="font-size: 12px; line-height: 1.6; display: flex; flex-direction: column; gap: 4px; margin-top: 4px;">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span style="color: var(--danger); font-weight: 600;">🔥 Высокий приоритет:</span>
+            <strong style="color: var(--text); font-variant-numeric: tabular-nums;" class="price-toggle-val" data-usd="${{ priceStats.wishlist.high_priority_usd | format_money('USD') }}" data-rub="{{ priceStats.wishlist.high_priority_rub | format_money('RUB') }}">${{ priceStats.wishlist.high_priority_usd | format_money('USD') }}</strong>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span style="color: var(--lilac); font-weight: 600;">◈ Средний приоритет:</span>
+            <strong style="color: var(--text); font-variant-numeric: tabular-nums;" class="price-toggle-val" data-usd="${{ priceStats.wishlist.medium_priority_usd | format_money('USD') }}" data-rub="{{ priceStats.wishlist.medium_priority_rub | format_money('RUB') }}">${{ priceStats.wishlist.medium_priority_usd | format_money('USD') }}</strong>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span style="color: var(--muted);">⚪ Низкий приоритет:</span>
+            <strong style="color: var(--text); font-variant-numeric: tabular-nums;" class="price-toggle-val" data-usd="${{ priceStats.wishlist.low_priority_usd | format_money('USD') }}" data-rub="{{ priceStats.wishlist.low_priority_rub | format_money('RUB') }}">${{ priceStats.wishlist.low_priority_usd | format_money('USD') }}</strong>
+          </div>
+          <div style="border-top: 1px dashed var(--line); padding-top: 6px; margin-top: 3px; display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; color: var(--muted);">
+            <span>Средний чек позиции:</span>
+            <span class="price-toggle-val" style="color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums;" data-usd="${{ priceStats.wishlist.avg_price_usd | format_money('USD') }}" data-rub="{{ priceStats.wishlist.avg_price_rub | format_money('RUB') }}">${{ priceStats.wishlist.avg_price_usd | format_money('USD') }}</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Раскрывающаяся подробная раскладка по залам и топам -->
+    <div id="statsDetailsPanel" style="display: none; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line);">
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 16px;">
+        
+        <!-- Топ ценные экспонаты -->
+        <div style="background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px;">
+          <h4 style="margin: 0 0 10px; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--gold); font-weight: 700;">
+            💎 Ключевые лоты по стоимости
+          </h4>
+          
+          {% if priceStats.storage.max_toy %}
+          <div style="margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line);">
+            <div style="font-size: 11px; color: var(--mint); font-weight: 600; margin-bottom: 2px;">🏛 Самый ценный на хранении:</div>
+            <strong style="font-size: 13.5px; color: var(--text);">{{ priceStats.storage.max_toy.name }}</strong>
+            <div style="font-size: 12px; color: var(--gold); font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums;">
+              Оценка: {{ priceStats.storage.max_toy.price }} {{ priceStats.storage.max_toy.currency }}
+            </div>
+          </div>
+          {% endif %}
+
+          {% if priceStats.wishlist.max_item %}
+          <div>
+            <div style="font-size: 11px; color: var(--gold); font-weight: 600; margin-bottom: 2px;">🛍 Самый крупный лот в закупках:</div>
+            <strong style="font-size: 13.5px; color: var(--text);">{{ priceStats.wishlist.max_item.title }}</strong>
+            <div style="font-size: 12px; color: var(--gold); font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums;">
+              Ориентир: {{ priceStats.wishlist.max_item.price }} {{ priceStats.wishlist.max_item.currency }}
+              <span style="font-size: 10.5px; font-weight: normal; color: var(--muted); margin-left: 6px;">({{ priceStats.wishlist.max_item.status }})</span>
+            </div>
+          </div>
+          {% endif %}
+        </div>
+
+        <!-- Распределение стоимости по залам -->
+        <div style="background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px;">
+          <h4 style="margin: 0 0 10px; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--mint); font-weight: 700;">
+            🏛 Стоимость экспонатов по залам
+          </h4>
+          <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px;">
+            {% for hall in priceStats.storage.by_hall %}
+            <div style="display: flex; justify-content: space-between; align-items: center; padding: 4px 0; border-bottom: 1px dashed var(--line);">
+              <span style="color: var(--muted);">{{ hall.name }} ({{ hall.count }} экз.):</span>
+              <strong style="color: var(--text); font-variant-numeric: tabular-nums;" class="price-toggle-val" data-usd="${{ hall.market_usd | format_money('USD') }}" data-rub="{{ (hall.market_usd * 95) | format_money('RUB') }}">${{ hall.market_usd | format_money('USD') }}</strong>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </section>
+  {% endif %}
+
+  <!-- Панель фильтров и действий -->
+  <header class="intake-heading-wrap" style="margin-bottom: 22px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
+      <!-- Фильтры по статусу -->
+      <div class="map-filters-strip" style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <a href="/admin/wishlist" class="map-filter-btn {% if currentStatus == 'all' or not currentStatus %}active-filter{% endif %}" style="text-decoration: none;">
+          <span class="btn-text">Все ({{ counts.all or 0 }})</span>
+        </a>
+        <a href="/admin/wishlist?status=searching" class="map-filter-btn {% if currentStatus == 'searching' %}active-filter{% endif %}" style="text-decoration: none;">
+          <span class="btn-icon">🔍</span> <span class="btn-text">В поиске ({{ counts.searching or 0 }})</span>
+        </a>
+        <a href="/admin/wishlist?status=negotiating" class="map-filter-btn {% if currentStatus == 'negotiating' %}active-filter{% endif %}" style="text-decoration: none;">
+          <span class="btn-icon">💬</span> <span class="btn-text">Переговоры ({{ counts.negotiating or 0 }})</span>
+        </a>
+        <a href="/admin/wishlist?status=bought" class="map-filter-btn {% if currentStatus == 'bought' %}active-filter{% endif %}" style="text-decoration: none;">
+          <span class="btn-icon">✓</span> <span class="btn-text">Куплено ({{ counts.bought or 0 }})</span>
+        </a>
+        <a href="/admin/wishlist?status=rejected" class="map-filter-btn {% if currentStatus == 'rejected' %}active-filter{% endif %}" style="text-decoration: none;">
+          <span class="btn-icon">✕</span> <span class="btn-text">Отклонено ({{ counts.rejected or 0 }})</span>
+        </a>
+      </div>
+
+      <button type="button" onclick="openAddModal()" class="primary" style="display: inline-flex; align-items: center; gap: 8px; padding: 10px 22px; font-size: 13px; font-weight: 700; border-radius: 99px; cursor: pointer; border: 1.5px solid var(--text); background: var(--text); color: #FFFFFF;">
+        <span>＋</span> Добавить в закупки
+      </button>
+    </div>
+  </header>
+
+  <!-- Сообщения flash -->
+  {% set messages = get_flashed_messages() %}
+  {% if messages and messages.length %}
+    <div class="flash-messages" style="margin-bottom: 20px;">
+      {% for m in messages %}
+        <div style="padding: 12px 18px; border-radius: 12px; background: var(--mint-bg); border: 1px solid var(--mint-line); color: var(--mint); font-size: 13px; font-weight: 600; margin-bottom: 8px;">
+          {{ m }}
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <!-- Список позиций вишлиста -->
+  {% if items and items.length > 0 %}
+  <style>
+  /* =========================================================================
+     КАРТОЧКИ ЗАКУПОК: ПОЛНАЯ ВИДИМОСТЬ НА ДЕСКТОПЕ И МОБИЛЬНЫХ УСТРОЙСТВАХ
+     ========================================================================= */
+  .wishlist-cards-grid {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)) !important;
+    gap: 20px !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  .wishlist-toy-card {
+    height: auto !important;
+    min-height: fit-content !important;
+    max-height: none !important;
+    overflow: visible !important;
+    position: relative !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    padding: 20px !important;
+    border-radius: 20px !important;
+    background: #FFFFFF !important;
+    border: 1px solid var(--line) !important;
+    box-shadow: var(--shadow-soft) !important;
+    box-sizing: border-box !important;
+    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease !important;
+  }
+
+  .wishlist-toy-card:hover {
+    transform: translateY(-2px) !important;
+    border-color: var(--text) !important;
+    box-shadow: var(--shadow-modal) !important;
+  }
+
+  .wishlist-card-content {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .wishlist-card-bottom {
+    margin-top: 16px !important;
+    padding-top: 14px !important;
+    border-top: 1px solid var(--line) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 10px !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  .wishlist-actions-bar {
+    display: flex !important;
+    gap: 10px !important;
+    align-items: stretch !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  .wishlist-actions-bar .btn-edit {
+    flex: 1 !important;
+    background: transparent !important;
+    border: 1.5px solid var(--text) !important;
+    color: var(--text) !important;
+    font-size: 13px !important;
+    font-weight: 700 !important;
+    padding: 10px 16px !important;
+    border-radius: 99px !important;
+    cursor: pointer !important;
+    min-height: 42px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 6px !important;
+    box-sizing: border-box !important;
+    transition: background 0.18s, color 0.18s, transform 0.18s !important;
+  }
+
+  .wishlist-actions-bar .btn-edit:hover {
+    background: var(--text) !important;
+    color: #FFFFFF !important;
+    transform: translateY(-1px) !important;
+  }
+
+  .wishlist-actions-bar .btn-delete {
+    background: var(--danger-bg) !important;
+    border: 1px solid var(--danger-line) !important;
+    color: var(--danger) !important;
+    font-size: 13px !important;
+    font-weight: 700 !important;
+    padding: 10px 16px !important;
+    border-radius: 99px !important;
+    cursor: pointer !important;
+    min-height: 42px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 4px !important;
+    box-sizing: border-box !important;
+    transition: background 0.18s, color 0.18s, border-color 0.18s !important;
+  }
+
+  .wishlist-actions-bar .btn-delete:hover {
+    background: var(--danger) !important;
+    border-color: var(--danger) !important;
+    color: #FFFFFF !important;
+  }
+
+  /* Адаптивность для телефонов */
+  @media (max-width: 768px) {
+    .wishlist-cards-grid {
+      grid-template-columns: 1fr !important;
+      gap: 14px !important;
+    }
+    .wishlist-toy-card {
+      padding: 15px !important;
+      border-radius: 16px !important;
+      height: auto !important;
+      min-height: auto !important;
+      overflow: visible !important;
+    }
+    .wishlist-actions-bar {
+      display: grid !important;
+      grid-template-columns: 1fr 1fr !important;
+      gap: 8px !important;
+    }
+    .wishlist-actions-bar .btn-edit,
+    .wishlist-actions-bar .btn-delete {
+      width: 100% !important;
+      min-height: 44px !important;
+      font-size: 13px !important;
+      padding: 8px 10px !important;
+    }
+    .wishlist-actions-bar form {
+      margin: 0 !important;
+      width: 100% !important;
+    }
+  }
+  </style>
+
+  <div class="wishlist-cards-grid">
+    {% for item in items %}
+    <article class="wishlist-toy-card">
+      <div class="wishlist-card-content">
+        <!-- Верхняя плашка карточки: Приоритет и Статус -->
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 14px; flex-wrap: wrap;">
+          <!-- Приоритет -->
+          {% if item.priority == 'high' %}
+          <span style="font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; padding: 4px 10px; border-radius: 99px; background: var(--danger-bg); border: 1px solid var(--danger-line); color: var(--danger);">
+            🔥 Высокий приоритет
+          </span>
+          {% elif item.priority == 'low' %}
+          <span style="font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; padding: 4px 10px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); color: var(--muted);">
+            ⚪ Низкий приоритет
+          </span>
+          {% else %}
+          <span style="font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; padding: 4px 10px; border-radius: 99px; background: var(--lilac-bg); border: 1px solid var(--lilac-line); color: var(--lilac);">
+            ◈ Средний приоритет
+          </span>
+          {% endif %}
+
+          <!-- Статус -->
+          {% if item.status == 'bought' %}
+          <span style="font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 99px; background: var(--mint-bg); border: 1px solid var(--mint-line); color: var(--mint);">
+            ✓ Куплено
+          </span>
+          {% elif item.status == 'negotiating' %}
+          <span style="font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 99px; background: var(--gold-bg); border: 1px solid var(--gold-line); color: var(--gold);">
+            💬 Переговоры
+          </span>
+          {% elif item.status == 'rejected' %}
+          <span style="font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 99px; background: var(--danger-bg); border: 1px solid var(--danger-line); color: var(--danger);">
+            ✕ Отклонено
+          </span>
+          {% else %}
+          <span style="font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 99px; background: var(--cobalt-bg); border: 1px solid var(--cobalt-line); color: var(--cobalt);">
+            🔍 В поиске
+          </span>
+          {% endif %}
+        </div>
+
+        <!-- Контент позиции: Фото + Название + Бренд -->
+        <div style="display: flex; gap: 14px; margin-bottom: 12px; align-items: flex-start;">
+          <div style="width: 82px; height: 82px; border-radius: 12px; overflow: hidden; background: var(--surface); border: 1px solid var(--line); flex-shrink: 0; display: flex; align-items: center; justify-content: center;">
+            {% if item.photo_path %}
+            <img src="/photos/{{ item.photo_path }}" alt="{{ item.title }}" style="width: 100%; height: 100%; object-fit: cover;">
+            {% else %}
+            <div style="width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; background: linear-gradient(145deg, var(--surface), var(--surface2));">
+              <span style="font-family: var(--font-serif); font-weight: 600; font-size: 26px; line-height: 1; color: var(--text);">{{ item.title[0] | upper }}</span>
+              <span style="font-size: 8px; letter-spacing: 0.1em; color: var(--muted); text-transform: uppercase;">Нет фото</span>
+            </div>
+            {% endif %}
+          </div>
+          <div style="flex: 1; min-width: 0;">
+            <h3 style="font-family: var(--font-serif); font-weight: 500; font-size: 20px; line-height: 1.25; color: var(--text); margin: 0 0 4px; overflow-wrap: anywhere; word-break: break-word;">
+              {{ item.title }}
+            </h3>
+            <div style="font-size: 13px; color: var(--muted); margin-bottom: 6px;">
+              <strong style="color: var(--gold);">{{ item.brand or 'Бренд не указан' }}</strong>
+              {% if item.series %} · <span style="color: var(--muted);">{{ item.series }}</span>{% endif %}
+            </div>
+            {% if item.price %}
+            <div style="font-size: 16.5px; font-weight: 800; color: var(--mint); font-variant-numeric: tabular-nums;">
+              {{ item.price }} <small style="font-size: 12px; color: var(--muted); font-weight: 600;">{{ item.currency or 'USD' }}</small>
+            </div>
+            {% else %}
+            <div style="font-size: 12px; color: var(--muted);">Цена не зафиксирована</div>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- Ссылка на продавца и заметка -->
+        {% if item.seller_url %}
+        <div style="margin-bottom: 10px; font-size: 12px;">
+          <span style="color: var(--muted);">Лот / продавец:</span>
+          <a href="{{ item.seller_url }}" target="_blank" rel="noopener noreferrer" style="color: var(--text); text-decoration: underline; text-underline-offset: 2px; margin-left: 4px; word-break: break-all; font-weight: 600;">
+            Открыть ссылку ↗
+          </a>
+        </div>
+        {% endif %}
+
+        {% if item.note %}
+        <div style="padding: 10px 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); font-size: 12.5px; color: var(--text); line-height: 1.45; margin-bottom: 10px;">
+          <div style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--gold); margin-bottom: 3px; font-weight: 700;">Заметка хранителя:</div>
+          {{ item.note }}
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- Нижняя строка: Дата и действия (всегда полностью видны) -->
+      <div class="wishlist-card-bottom">
+        <div style="display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums;">
+          <span>Добавлено: {{ item.created_at | truncate(10, true, "") }}</span>
+          {% if item.target_hall %}
+          <span style="color: var(--mint); font-weight: 600;">🏛 {{ item.target_hall }}</span>
+          {% endif %}
+        </div>
+        <div class="wishlist-actions-bar">
+          <button type="button" data-wishlist-item="{{ item | dump | escape }}" onclick="openEditModalFromEl(this)" class="btn-edit" title="Редактировать параметры позиции">
+            <span>✎</span> <span>Редактировать</span>
+          </button>
+          <form action="/admin/wishlist/{{ item.id }}/delete" method="POST" style="margin: 0;" onsubmit="return confirm('Вы уверены, что хотите удалить эту позицию из вишлиста?');">
+            <button type="submit" class="btn-delete" title="Удалить позицию из закупок">
+              <span>🗑️</span> <span>Удалить</span>
+            </button>
+          </form>
+        </div>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty price-empty-card" style="padding: 44px 28px; text-align: center; border-radius: 22px; background: var(--surface); border: 1px solid var(--line);">
+    <div style="font-size: 40px; margin-bottom: 12px;">🛍</div>
+    <h3 style="font-family: var(--font-serif); font-weight: 500; color: var(--text); font-size: 24px; margin: 0 0 8px;">В списке закупок пока нет позиций</h3>
+    <p style="color: var(--muted); font-size: 13.5px; max-width: 500px; margin: 0 auto 20px; line-height: 1.55;">
+      {% if currentStatus and currentStatus != 'all' %}
+      По выбранному фильтру статуса ничего не найдено. Попробуйте выбрать «Все».
+      {% else %}
+      Добавляйте желаемые игрушки вручную или прямо из сканера при сканировании отсутствующих в фонде экспонатов.
+      {% endif %}
+    </p>
+    <button type="button" onclick="openAddModal()" class="primary" style="padding: 11px 22px; font-size: 13px; font-weight: 700; border-radius: 99px; border: 1.5px solid var(--text); background: var(--text); color: #FFFFFF; cursor: pointer;">
+      ＋ Добавить первую игрушку
+    </button>
+  </div>
+  {% endif %}
+
+</div>
+
+<!-- ПОЛНОЭКРАННОЕ ОКНО ДОБАВЛЕНИЯ / РЕДАКТИРОВАНИЯ В ЗАКУПКИ -->
+<style>
+/* СЕТКА И КАРТОЧКИ ПОЗИЦИЙ В ЗАКУПКАХ */
+.wishlist-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 18px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.wishlist-toy-card {
+  padding: 16px;
+  border-radius: 20px;
+  background: #FFFFFF;
+  border: 1px solid var(--line);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  word-break: break-word;
+}
+
+/* ПОЛНОЭКРАННОЕ ОКНО ДОБАВЛЕНИЯ / РЕДАКТИРОВАНИЯ ДЛЯ ТЕЛЕФОНОВ И ДЕСКТОПА */
+.curator-fullscreen-view {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 100% !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  overflow-y: auto !important;
+  background: #FFFFFF !important;
+  z-index: 2147483647 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  color: var(--text);
+  box-sizing: border-box;
+  margin: 0 !important;
+  padding: 0 !important;
+  -webkit-overflow-scrolling: touch !important;
+}
+
+.curator-fullscreen-view[hidden] {
+  display: none !important;
+}
+
+/* Верхняя строка окна: фиксированная, с безопасными отступами */
+.wishlist-fs-header {
+  flex-shrink: 0;
+  position: relative;
+  z-index: 70;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  padding-top: max(8px, env(safe-area-inset-top, 0px));
+}
+
+.wishlist-fs-header-inner {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.wishlist-fs-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #FFFFFF;
+  border: 1px solid var(--line);
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 600;
+  padding: 7px 14px;
+  border-radius: 99px;
+  cursor: pointer;
+  min-height: 40px;
+  transition: all 0.2s ease;
+  flex-shrink: 0;
+}
+
+.wishlist-fs-back-btn:hover, .wishlist-fs-back-btn:active {
+  background: var(--surface2);
+  border-color: var(--text);
+}
+
+.wishlist-fs-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 20px;
+  font-weight: 500;
+  color: var(--text);
+  text-align: center;
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  letter-spacing: -0.01em;
+  padding: 0 4px;
+}
+
+.wishlist-fs-close-btn {
+  width: 42px;
+  height: 42px;
+  min-width: 42px;
+  min-height: 42px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  border: 1px solid var(--line);
+  color: var(--text);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+  flex-shrink: 0;
+  padding: 0;
+  touch-action: manipulation;
+  z-index: 10;
+}
+
+.wishlist-fs-close-btn:hover, .wishlist-fs-close-btn:active {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #FFFFFF;
+  transform: scale(0.96);
+}
+
+/* Прокручиваемое тело модального окна на всю высоту */
+.wishlist-fs-body {
+  flex: 1 1 auto;
+  min-height: 0; /* Обязательно для правильной прокрутки внутри flex-контейнера */
+  width: 100%;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+  overscroll-behavior-y: contain;
+  box-sizing: border-box;
+}
+
+.wishlist-fs-container {
+  width: 100%;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 20px 18px calc(120px + env(safe-area-inset-bottom, 24px));
+  box-sizing: border-box;
+}
+
+.wishlist-field-group {
+  margin-bottom: 16px;
+}
+
+.wishlist-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 7px;
+  letter-spacing: 0.1px;
+}
+
+.required-star {
+  color: var(--danger);
+  margin-left: 2px;
+}
+
+.wishlist-input,
+.wishlist-select,
+.wishlist-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  background: #FFFFFF;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--text);
+  font-size: 16px; /* Предотвращает авто-зум на iOS при фокусе */
+  min-height: 48px;
+  padding: 11px 14px;
+  font-family: inherit;
+  transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+}
+
+.wishlist-input:focus,
+.wishlist-select:focus,
+.wishlist-textarea:focus {
+  outline: none;
+  border-color: var(--text);
+  background: #FFFFFF;
+  box-shadow: 0 0 0 3px rgba(31, 36, 48, 0.08);
+}
+
+.wishlist-select {
+  background-color: #FFFFFF;
+  cursor: pointer;
+}
+
+.wishlist-textarea {
+  min-height: 88px;
+  resize: vertical;
+  line-height: 1.45;
+}
+
+.wishlist-input-sm {
+  min-height: 38px;
+  font-size: 13px;
+  padding: 8px 12px;
+  background: #FFFFFF;
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+
+/* Сетки полей */
+.wishlist-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.wishlist-grid-price {
+  display: grid;
+  grid-template-columns: 1.7fr 1fr;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.wishlist-grid-2 .wishlist-field-group,
+.wishlist-grid-price .wishlist-field-group {
+  margin-bottom: 0;
+}
+
+/* Блок фото */
+.wishlist-photo-box {
+  background: var(--surface);
+  border: 1.5px dashed var(--line);
+  border-radius: 16px;
+  padding: 14px;
+  margin-bottom: 18px;
+}
+
+.wishlist-photo-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.wishlist-photo-thumb {
+  width: 72px;
+  height: 72px;
+  border-radius: 12px;
+  background: #FFFFFF;
+  border: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+  font-size: 24px;
+  color: var(--muted);
+}
+
+.wishlist-photo-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: var(--surface);
+}
+
+.wishlist-photo-controls {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.wishlist-upload-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 14px;
+  border-radius: 99px;
+  background: #FFFFFF;
+  border: 1.5px solid var(--text);
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 42px;
+  transition: all 0.2s;
+  text-align: center;
+  user-select: none;
+}
+
+.wishlist-upload-btn:hover, .wishlist-upload-btn:active {
+  background: var(--text);
+  color: #FFFFFF;
+}
+
+.wishlist-upload-status {
+  font-size: 12px;
+  color: var(--mint);
+  min-height: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Действия внутри формы на больших экранах */
+.wishlist-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.wishlist-btn-cancel {
+  background: transparent;
+  border: 1.5px solid var(--text);
+  color: var(--text);
+  font-size: 14.5px;
+  font-weight: 600;
+  padding: 10px 22px;
+  border-radius: 99px;
+  cursor: pointer;
+  min-height: 46px;
+  transition: all 0.2s;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wishlist-btn-cancel:hover, .wishlist-btn-cancel:active {
+  background: var(--surface);
+}
+
+.wishlist-btn-submit {
+  background: var(--text);
+  color: #FFFFFF;
+  font-size: 14.5px;
+  font-weight: 700;
+  padding: 10px 26px;
+  border-radius: 99px;
+  border: 1.5px solid var(--text);
+  cursor: pointer;
+  min-height: 46px;
+  transition: transform 0.15s, background 0.2s, border-color 0.2s;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wishlist-btn-submit:hover, .wishlist-btn-submit:active {
+  background: #2f3646;
+  border-color: #2f3646;
+}
+
+/* ЛИПКИЙ НИЖНИЙ БАР ДЕЙСТВИЙ (ОСОБЕННО УДОБЕН НА МОБИЛЬНЫХ ТЕЛЕФОНАХ) */
+.wishlist-fs-footer {
+  flex-shrink: 0;
+  position: relative;
+  z-index: 60;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  padding: 10px 16px max(12px, env(safe-area-inset-bottom, 12px));
+  box-sizing: border-box;
+}
+
+.wishlist-fs-footer-inner {
+  max-width: 680px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  box-sizing: border-box;
+}
+
+.wishlist-fs-footer-btn-cancel {
+  background: #FFFFFF;
+  border: 1.5px solid var(--text);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  padding: 10px 20px;
+  border-radius: 99px;
+  cursor: pointer;
+  min-height: 46px;
+  transition: all 0.2s;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wishlist-fs-footer-btn-cancel:hover, .wishlist-fs-footer-btn-cancel:active {
+  background: var(--surface2);
+}
+
+.wishlist-fs-footer-btn-submit {
+  background: var(--text);
+  color: #FFFFFF;
+  font-size: 14px;
+  font-weight: 700;
+  padding: 10px 24px;
+  border-radius: 99px;
+  border: 1.5px solid var(--text);
+  cursor: pointer;
+  min-height: 46px;
+  transition: all 0.2s;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wishlist-fs-footer-btn-submit:hover, .wishlist-fs-footer-btn-submit:active {
+  background: #2f3646;
+  border-color: #2f3646;
+}
+
+/* АДАПТИВНОСТЬ ДЛЯ ЭКРАНОВ ТЕЛЕФОНОВ (iPhone, Android) */
+@media (max-width: 640px) {
+  .wishlist-cards-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .wishlist-toy-card {
+    padding: 14px 14px 12px;
+    border-radius: 16px;
+  }
+  .wishlist-fs-header-inner {
+    padding: 8px 12px;
+    gap: 8px;
+  }
+  .wishlist-fs-title {
+    font-size: 14.5px;
+  }
+  .wishlist-fs-back-btn {
+    padding: 6px 10px;
+    font-size: 12.5px;
+    min-height: 38px;
+    border-radius: 8px;
+  }
+  .wishlist-fs-close-btn {
+    width: 38px;
+    height: 38px;
+    font-size: 15px;
+  }
+  .wishlist-fs-container {
+    padding: 14px 14px calc(24px + env(safe-area-inset-bottom, 16px));
+  }
+  .wishlist-grid-2 {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .wishlist-grid-price {
+    grid-template-columns: 1.5fr 1fr;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .wishlist-field-group {
+    margin-bottom: 12px;
+  }
+  .wishlist-label {
+    font-size: 12px;
+    margin-bottom: 5px;
+  }
+  .wishlist-input,
+  .wishlist-select,
+  .wishlist-textarea {
+    min-height: 44px;
+    padding: 10px 12px;
+    font-size: 16px; /* Гарантия отсутствия авто-масштабирования на iOS */
+    border-radius: 10px;
+  }
+  .wishlist-textarea {
+    min-height: 76px;
+  }
+  .wishlist-photo-box {
+    padding: 12px;
+    margin-bottom: 14px;
+    border-radius: 12px;
+  }
+  .wishlist-photo-thumb {
+    width: 64px;
+    height: 64px;
+    font-size: 20px;
+  }
+  .wishlist-upload-btn {
+    font-size: 12.5px;
+    padding: 8px 10px;
+    min-height: 38px;
+  }
+  .wishlist-input-sm {
+    min-height: 36px;
+    font-size: 12px;
+  }
+  /* На телефоне нижний бар всегда зафиксирован и виден */
+  .wishlist-modal-actions {
+    display: none; /* Скрываем дублирующие кнопки внизу длинной формы, так как они есть в липком футере */
+  }
+  .wishlist-fs-footer {
+    padding: 8px 12px max(10px, env(safe-area-inset-bottom, 10px));
+  }
+  .wishlist-fs-footer-inner {
+    width: 100%;
+    gap: 8px;
+  }
+  .wishlist-fs-footer-btn-cancel {
+    flex: 1;
+    min-height: 44px;
+    font-size: 13.5px;
+    padding: 8px 12px;
+  }
+  .wishlist-fs-footer-btn-submit {
+    flex: 2;
+    min-height: 44px;
+    font-size: 13.5px;
+    padding: 8px 14px;
+  }
+}
+</style>
+<div id="wishlistModal" class="curator-fullscreen-view" hidden role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  
+  <!-- Верхняя строка навигации окна -->
+  <header class="wishlist-fs-header">
+    <div class="wishlist-fs-header-inner">
+      <button type="button" class="wishlist-fs-back-btn" onclick="closeModal()" aria-label="Назад">
+        <span>←</span>
+        <span>Назад</span>
+      </button>
+
+      <h2 id="modalTitle" class="wishlist-fs-title">
+        Добавить в закупки
+      </h2>
+
+      <button type="button" id="closeWishlistModalCross" class="wishlist-fs-close-btn" onclick="closeModal()" aria-label="Закрыть" title="Закрыть (Esc)">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Содержимое формы -->
+  <div class="wishlist-fs-body">
+    <div class="wishlist-fs-container">
+      <form id="wishlistForm" action="/admin/wishlist" method="POST">
+        
+        <!-- Название -->
+        <div class="wishlist-field-group">
+          <label for="wTitle" class="wishlist-label">
+            Название игрушки / скульптуры <span class="required-star">*</span>
+          </label>
+          <input type="text" id="wTitle" name="title" required placeholder="Например, MEGA SPACE MOLLY 1000% Gary Baseman" class="wishlist-input">
+        </div>
+
+        <!-- Бренд и Серия -->
+        <div class="wishlist-grid-2">
+          <div class="wishlist-field-group">
+            <label for="wBrand" class="wishlist-label">Бренд / Производитель</label>
+            <input type="text" id="wBrand" name="brand" placeholder="POP MART, KAWS, Medicom..." class="wishlist-input">
+          </div>
+          <div class="wishlist-field-group">
+            <label for="wSeries" class="wishlist-label">Серия / Коллекция</label>
+            <input type="text" id="wSeries" name="series" placeholder="Space Molly, Bearbrick, Labubu..." class="wishlist-input">
+          </div>
+        </div>
+
+        <!-- Цена и Валюта -->
+        <div class="wishlist-grid-price">
+          <div class="wishlist-field-group">
+            <label for="wPrice" class="wishlist-label">Ориентировочная цена</label>
+            <input type="number" step="0.01" id="wPrice" name="price" placeholder="450" class="wishlist-input">
+          </div>
+          <div class="wishlist-field-group">
+            <label for="wCurrency" class="wishlist-label">Валюта</label>
+            <select id="wCurrency" name="currency" class="wishlist-select">
+              <option value="USD">USD ($)</option>
+              <option value="EUR">EUR (€)</option>
+              <option value="RUB">RUB (₽)</option>
+              <option value="THB">THB (฿)</option>
+              <option value="CNY">CNY (¥)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Приоритет и Статус -->
+        <div class="wishlist-grid-2">
+          <div class="wishlist-field-group">
+            <label for="wPriority" class="wishlist-label">Приоритет <span class="required-star">*</span></label>
+            <select id="wPriority" name="priority" required class="wishlist-select">
+              <option value="high">🔥 Высокий (high)</option>
+              <option value="medium" selected>◈ Средний (medium)</option>
+              <option value="low">⚪ Низкий (low)</option>
+            </select>
+          </div>
+          <div class="wishlist-field-group">
+            <label for="wStatus" class="wishlist-label">Статус <span class="required-star">*</span></label>
+            <select id="wStatus" name="status" required class="wishlist-select">
+              <option value="searching" selected>🔍 В поиске (searching)</option>
+              <option value="negotiating">💬 Переговоры (negotiating)</option>
+              <option value="bought">✓ Куплено (bought)</option>
+              <option value="rejected">✕ Отклонено (rejected)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Ссылка на продавца -->
+        <div class="wishlist-field-group">
+          <label for="wSellerUrl" class="wishlist-label">Ссылка на продавца / лот (URL)</label>
+          <input type="url" id="wSellerUrl" name="seller_url" placeholder="https://..." class="wishlist-input">
+        </div>
+
+        <!-- Фотография -->
+        <div class="wishlist-photo-box">
+          <label class="wishlist-label" style="margin-bottom: 8px;">Фотография игрушки</label>
+          
+          <div class="wishlist-photo-row">
+            <div id="wPhotoThumb" class="wishlist-photo-thumb">
+              <span id="wPhotoEmptyHint">📷</span>
+              <img id="wPhotoImg" src="" alt="Предпросмотр" style="display: none;">
+            </div>
+
+            <div class="wishlist-photo-controls">
+              <label class="wishlist-upload-btn">
+                <span>📁 Загрузить фото с телефона</span>
+                <input type="file" id="wPhotoFile" accept="image/*" onchange="uploadWishlistPhoto(this)" style="display: none;">
+              </label>
+              <div id="uploadStatusText" class="wishlist-upload-status"></div>
+            </div>
+          </div>
+
+          <div style="margin-top: 10px;">
+            <input type="text" id="wPhotoPath" name="photo_path" placeholder="wishlist/photo.jpg или путь к файлу" class="wishlist-input wishlist-input-sm" oninput="updatePhotoPreview(this.value)">
+          </div>
+        </div>
+
+        <!-- Заметка хранителя -->
+        <div class="wishlist-field-group">
+          <label for="wNote" class="wishlist-label">Внутренняя заметка хранителя</label>
+          <textarea id="wNote" name="note" rows="3" placeholder="Условия доставки, состояние коробки, контакты коллекционера..." class="wishlist-textarea"></textarea>
+        </div>
+
+        <!-- Кнопки действий внутри формы (для больших экранов) -->
+        <div class="wishlist-modal-actions">
+          <button type="button" onclick="closeModal()" class="wishlist-btn-cancel">
+            Отмена
+          </button>
+          <button type="submit" id="submitBtn" class="wishlist-btn-submit">
+            Сохранить в закупки
+          </button>
+        </div>
+
+      </form>
+    </div>
+  </div>
+
+  <!-- Липкий нижний бар действий (всегда доступен на мобильных телефонах) -->
+  <footer class="wishlist-fs-footer">
+    <div class="wishlist-fs-footer-inner">
+      <button type="button" onclick="closeModal()" class="wishlist-fs-footer-btn-cancel">
+        Отмена
+      </button>
+      <button type="submit" form="wishlistForm" id="wishlistFooterSubmitBtn" class="wishlist-fs-footer-btn-submit">
+        ✓ Сохранить в закупки
+      </button>
+    </div>
+  </footer>
+</div>
+
+<script>
+  // Переключение валюты отображения финансовой статистики (USD / RUB)
+  let currentStatsCurrency = localStorage.getItem('popov_stats_curr') || 'USD';
+
+  function setStatsCurrency(curr) {
+    currentStatsCurrency = curr;
+    localStorage.setItem('popov_stats_curr', curr);
+
+    const btnUsd = document.getElementById('currBtnUSD');
+    const btnRub = document.getElementById('currBtnRUB');
+    if (btnUsd && btnRub) {
+      if (curr === 'RUB') {
+        btnRub.style.background = 'var(--text)';
+        btnRub.style.color = '#FFFFFF';
+        btnRub.style.fontWeight = '700';
+        btnUsd.style.background = 'transparent';
+        btnUsd.style.color = 'var(--muted)';
+        btnUsd.style.fontWeight = '600';
+      } else {
+        btnUsd.style.background = 'var(--text)';
+        btnUsd.style.color = '#FFFFFF';
+        btnUsd.style.fontWeight = '700';
+        btnRub.style.background = 'transparent';
+        btnRub.style.color = 'var(--muted)';
+        btnRub.style.fontWeight = '600';
+      }
+    }
+
+    const els = document.querySelectorAll('.price-toggle-val');
+    els.forEach(el => {
+      const val = curr === 'RUB' ? el.getAttribute('data-rub') : el.getAttribute('data-usd');
+      if (val) el.textContent = val;
+    });
+  }
+
+  function toggleStatsDetails() {
+    const panel = document.getElementById('statsDetailsPanel');
+    const arrow = document.getElementById('statsToggleDetailsArrow');
+    if (!panel) return;
+    const isHidden = panel.style.display === 'none' || !panel.style.display;
+    panel.style.display = isHidden ? 'block' : 'none';
+    if (arrow) arrow.textContent = isHidden ? '▲' : '▼';
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    setStatsCurrency(currentStatsCurrency);
+  });
+
+  const modal = document.getElementById('wishlistModal');
+  const modalTitle = document.getElementById('modalTitle');
+  const form = document.getElementById('wishlistForm');
+
+  function ensureModalInBody() {
+    if (modal && modal.parentElement !== document.body) {
+      document.body.appendChild(modal);
+    }
+  }
+
+  function updatePhotoPreview(path) {
+    const thumbImg = document.getElementById('wPhotoImg');
+    const emptyHint = document.getElementById('wPhotoEmptyHint');
+    if (!thumbImg || !emptyHint) return;
+    if (path && path.trim()) {
+      let src = path.trim();
+      if (!src.startsWith('http://') && !src.startsWith('https://') && !src.startsWith('/') && !src.startsWith('data:')) {
+        src = '/photos/' + src;
+      }
+      thumbImg.src = src;
+      thumbImg.style.display = 'block';
+      emptyHint.style.display = 'none';
+    } else {
+      thumbImg.src = '';
+      thumbImg.style.display = 'none';
+      emptyHint.style.display = 'block';
+    }
+  }
+
+  function handleTelegramBack() {
+    closeModal();
+  }
+
+  function openAddModal(prefillData) {
+    ensureModalInBody();
+    modalTitle.textContent = 'Добавить в закупки фонда';
+    form.action = '/admin/wishlist';
+    form.reset();
+
+    if (prefillData) {
+      if (prefillData.title) document.getElementById('wTitle').value = prefillData.title;
+      if (prefillData.brand) document.getElementById('wBrand').value = prefillData.brand;
+      if (prefillData.series) document.getElementById('wSeries').value = prefillData.series;
+      if (prefillData.photo_path) document.getElementById('wPhotoPath').value = prefillData.photo_path;
+      if (prefillData.price) document.getElementById('wPrice').value = prefillData.price;
+      if (prefillData.currency) document.getElementById('wCurrency').value = prefillData.currency;
+      updatePhotoPreview(prefillData.photo_path || '');
+    } else {
+      updatePhotoPreview('');
+    }
+
+    modal.hidden = false;
+    modal.style.display = 'flex';
+    document.body.classList.add('wishlist-modal-open');
+    document.documentElement.classList.add('wishlist-modal-open');
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+    
+    // Сброс прокрутки тела формы к самому верху
+    const fsBody = modal.querySelector('.wishlist-fs-body');
+    if (fsBody) fsBody.scrollTop = 0;
+    modal.scrollTop = 0;
+
+    if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.BackButton) {
+      try {
+        window.Telegram.WebApp.BackButton.show();
+        window.Telegram.WebApp.BackButton.onClick(handleTelegramBack);
+      } catch (_) {}
+    }
+
+    // Фокусируемся на названии только на десктопе, чтобы на телефоне экран не дергался и не скрывал шапку
+    if (window.innerWidth >= 768 && !window.matchMedia('(pointer: coarse)').matches) {
+      setTimeout(() => {
+        const inp = document.getElementById('wTitle');
+        if (inp) inp.focus();
+      }, 50);
+    }
+  }
+
+  function openEditModalFromEl(btn) {
+    if (!btn) return;
+    try {
+      const raw = btn.getAttribute('data-wishlist-item');
+      if (!raw) return;
+      const item = JSON.parse(raw);
+      openEditModal(item);
+    } catch (err) {
+      console.error('Error parsing wishlist item:', err);
+    }
+  }
+
+  function openEditModal(item) {
+    ensureModalInBody();
+    modalTitle.textContent = 'Редактировать запись закупки';
+    form.action = '/admin/wishlist/' + encodeURIComponent(item.id);
+    document.getElementById('wTitle').value = item.title || '';
+    document.getElementById('wBrand').value = item.brand || '';
+    document.getElementById('wSeries').value = item.series || '';
+    document.getElementById('wPrice').value = item.price || '';
+    document.getElementById('wCurrency').value = item.currency || 'USD';
+    document.getElementById('wPriority').value = item.priority || 'medium';
+    document.getElementById('wStatus').value = item.status || 'searching';
+    document.getElementById('wSellerUrl').value = item.seller_url || '';
+    document.getElementById('wPhotoPath').value = item.photo_path || '';
+    document.getElementById('wNote').value = item.note || '';
+
+    updatePhotoPreview(item.photo_path || '');
+
+    modal.hidden = false;
+    modal.style.display = 'flex';
+    document.body.classList.add('wishlist-modal-open');
+    document.documentElement.classList.add('wishlist-modal-open');
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+    
+    const fsBody = modal.querySelector('.wishlist-fs-body');
+    if (fsBody) fsBody.scrollTop = 0;
+    modal.scrollTop = 0;
+
+    if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.BackButton) {
+      try {
+        window.Telegram.WebApp.BackButton.show();
+        window.Telegram.WebApp.BackButton.onClick(handleTelegramBack);
+      } catch (_) {}
+    }
+
+    if (window.innerWidth >= 768 && !window.matchMedia('(pointer: coarse)').matches) {
+      setTimeout(() => {
+        const inp = document.getElementById('wTitle');
+        if (inp) inp.focus();
+      }, 50);
+    }
+  }
+
+  function closeModal() {
+    modal.hidden = true;
+    modal.style.display = 'none';
+    document.body.classList.remove('wishlist-modal-open');
+    document.documentElement.classList.remove('wishlist-modal-open');
+    document.body.style.overflow = '';
+    document.documentElement.style.overflow = '';
+
+    if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.BackButton) {
+      try {
+        window.Telegram.WebApp.BackButton.offClick(handleTelegramBack);
+        window.Telegram.WebApp.BackButton.hide();
+      } catch (_) {}
+    }
+
+    const statusText = document.getElementById('uploadStatusText');
+    if (statusText) statusText.textContent = '';
+    updatePhotoPreview('');
+  }
+
+  // Привязка кнопки сохранения в футере
+  document.addEventListener('DOMContentLoaded', () => {
+    ensureModalInBody();
+    const footerBtn = document.getElementById('wishlistFooterSubmitBtn');
+    if (footerBtn) {
+      footerBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        if (form && form.reportValidity) {
+          if (!form.reportValidity()) return;
+        }
+        form.submit();
+      });
+    }
+  });
+
+  // Загрузка фото через существующий маршрут POST /admin/upload
+  async function uploadWishlistPhoto(input) {
+    if (!input.files || !input.files[0]) return;
+    const file = input.files[0];
+    const statusText = document.getElementById('uploadStatusText');
+    statusText.textContent = 'Загрузка фото…';
+    statusText.style.color = 'var(--gold)';
+
+    // Быстрый локальный предпросмотр
+    try {
+      const localUrl = URL.createObjectURL(file);
+      updatePhotoPreview(localUrl);
+    } catch (_) {}
+
+    const formData = new FormData();
+    formData.append('photo', file);
+    formData.append('target', 'wishlist');
+
+    try {
+      const res = await fetch('/admin/upload?target=wishlist', {
+        method: 'POST',
+        headers: {
+          'Accept': 'application/json'
+        },
+        body: formData
+      });
+      const data = await res.json();
+      if (data.ok && data.photo_path) {
+        document.getElementById('wPhotoPath').value = data.photo_path;
+        updatePhotoPreview(data.photo_path);
+        statusText.textContent = '✓ Фото загружено';
+        statusText.style.color = 'var(--mint)';
+      } else {
+        statusText.textContent = 'Ошибка загрузки: ' + (data.error || 'Сбой');
+        statusText.style.color = 'var(--danger)';
+      }
+    } catch (err) {
+      statusText.textContent = 'Ошибка сети при передаче фото';
+      statusText.style.color = 'var(--danger)';
+    }
+  }
+
+  // Закрытие по клавише Esc
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !modal.hidden) closeModal();
+  });
+
+  // Автоматическое открытие при передаче параметров в URL (например, из сканера)
+  {% if prefill and prefill.title %}
+  window.addEventListener('DOMContentLoaded', () => {
+    openAddModal({
+      title: {{ prefill.title | dump | safe }},
+      brand: {{ prefill.brand | dump | safe }},
+      series: {{ prefill.series | dump | safe }},
+      photo_path: {{ prefill.photo_path | dump | safe }}
+    });
+  });
+  {% endif %}
+</script>
+{% endblock %}

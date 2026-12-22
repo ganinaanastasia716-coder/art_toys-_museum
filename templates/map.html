@@ -1,0 +1,327 @@
+{% extends "base.html" %}
+{% block title %}{% if selectedRoom %}Hall: {{ selectedRoom.name }} · Museum Map · ART TOYS MUSEUM{% else %}Museum Gallery Map · ART TOYS MUSEUM{% endif %}{% endblock %}
+
+{% block content %}
+<div class="page intake-page-ref" style="max-width: 1240px; width: 100%; margin: 0 auto;">
+
+  {% if selectedRoom %}
+  <!-- =========================================================================
+       ПОЛНОЭКРАННЫЙ РЕЖИМ ВЫБРАННОЙ КОМНАТЫ (БЕЗ ДРУГИХ ЗАЛОВ)
+       ========================================================================= -->
+  <section class="selected-room-fullscreen-view">
+
+    <!-- Верхняя навигационная строка -->
+    <div class="intake-top-row room-detail-top-row" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 18px;">
+      <a class="back-link" href="/map">
+        <span aria-hidden="true">←</span>
+        <span class="inspect-text-full">All museum halls</span>
+        <span class="inspect-text-mobile">All halls</span>
+      </a>
+
+      <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+        <!-- Быстрое переключение между залами без выхода на карту -->
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span style="font-size: 12px; color: var(--muted); white-space: nowrap;">Go to hall:</span>
+          <select onchange="if(this.value) window.location.href='/map/' + this.value"
+                  style="background: var(--surface); border: 1px solid var(--line); color: var(--text); border-radius: 10px; padding: 7px 12px; min-height: 38px; font-size: 13px; cursor: pointer; line-height: 1.2; max-width: 100%; min-width: 0;">
+            {% for r in rooms %}
+            {% set c = roomCounts[r.id] or roomCounts[r.name] or 0 %}
+            <option value="{{ r.id }}" {% if r.id == selectedRoom.id %}selected{% endif %}>
+              {{ r.name }} ({{ c }})
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="catalog-count-badge" style="font-size: 12px; padding: 6px 14px; line-height: 1;">
+          <span class="eyebrow-dot"></span>
+          In hall: <b>{{ selectedToys.length }}</b>
+        </div>
+      </div>
+    </div>
+
+    <!-- Заглавный баннер выбранной комнаты -->
+    <header class="brand-glass-card" style="padding: 30px 32px; border-radius: 22px; margin-bottom: 30px; background: var(--surface); border: 1px solid var(--line); position: relative; overflow: hidden;">
+      <div class="brand-glass-sheen" aria-hidden="true"></div>
+
+      <div style="display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 18px;">
+        <div style="max-width: 820px;">
+          <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap;">
+            <span style="font-size: 11px; font-weight: 600; letter-spacing: .12em; color: var(--muted); text-transform: uppercase;">
+              {{ selectedRoom.building or 'Main Pavilion' }}
+            </span>
+            <span class="pill" style="font-size: 11px; padding: 4px 12px; background: {% if selectedRoom.status == 'active' %}var(--mint-bg){% else %}var(--gold-bg){% endif %}; border-color: {% if selectedRoom.status == 'active' %}var(--mint-line){% else %}var(--gold-line){% endif %}; color: {% if selectedRoom.status == 'active' %}var(--mint){% else %}var(--gold){% endif %}; font-weight: 500;">
+              {% if selectedRoom.status == 'active' %}Permanent Exhibition{% elif selectedRoom.status == 'depository' %}Closed Depository{% else %}In Rotation{% endif %}
+            </span>
+          </div>
+
+          <h1 style="font-family: var(--font-serif); font-weight: 400; font-size: clamp(32px, 4.5vw, 50px); line-height: 1.04; color: var(--text); margin: 0 0 10px;">
+            {{ selectedRoom.name }}
+          </h1>
+
+          <p style="font-size: 14.5px; line-height: 1.6; color: var(--muted); margin: 0;">
+            {{ selectedRoom.description or 'Exhibition space dedicated to designer figures and collectible vinyl.' }}
+          </p>
+        </div>
+
+        <div class="page-header-meta">
+          <strong>{{ selectedToys.length }}</strong>
+          <span>exhibits in hall</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Сетка карточек экспонатов внутри выбранной комнаты -->
+    {% if selectedToys and selectedToys.length %}
+    <div class="room-specimens-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 18px; margin-bottom: 40px;">
+      {% for toy in selectedToys %}
+      <div class="room-specimen-card brand-glass-card" style="padding: 16px; border-radius: 20px; display: flex; flex-direction: column; justify-content: space-between; background: #fff; border: 1px solid var(--line); transition: transform .2s, border-color .2s, box-shadow .2s;">
+        <div class="brand-glass-sheen" aria-hidden="true"></div>
+
+        <div>
+          <!-- Фотография экспоната -->
+          <a href="/toy/{{ toy.id }}" style="text-decoration: none; display: block; margin-bottom: 14px;">
+            <div style="width: 100%; aspect-ratio: 4 / 3; border-radius: 14px; background: var(--surface); overflow: hidden; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line);">
+              {% if toy.image_path %}
+              <img src="{{ toy.image_path | photo_url }}" alt="{{ toy.name }}" style="width: 100%; height: 100%; object-fit: contain; padding: 8px;">
+              {% else %}
+              <span style="font-size: 11px; color: var(--muted); letter-spacing: .1em;">EXHIBIT PHOTO</span>
+              {% endif %}
+            </div>
+          </a>
+
+          <!-- Номер и год -->
+          <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px;">
+            {% if isAdmin and toy.inventory_number %}
+            <span style="font-size: 11px; font-weight: 600; color: var(--gold); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .04em;">
+              {{ toy.inventory_number }}
+            </span>
+            {% else %}
+            <span></span>
+            {% endif %}
+            {% if toy.release_year %}
+            <span style="font-size: 11.5px; color: var(--mint); font-weight: 500; font-variant-numeric: tabular-nums;">
+              {{ toy.release_year }}
+            </span>
+            {% endif %}
+          </div>
+
+          <!-- Название -->
+          <h3 style="font-family: var(--font-serif); font-weight: 500; font-size: 22px; line-height: 1.15; color: var(--text); margin: 0 0 6px;">
+            <a href="/toy/{{ toy.id }}" style="color: var(--text); text-decoration: none;">{{ toy.name }}</a>
+          </h3>
+
+          <!-- Бренд и тип -->
+          <p style="font-size: 12.5px; color: var(--muted); margin: 0 0 14px;">
+            <strong style="color: var(--text); font-weight: 500;">{{ toy.brand }}</strong>{% if toy.series %} · {{ toy.series }}{% endif %}
+          </p>
+        </div>
+
+        <!-- Нижняя панель действий -->
+        <div style="display: flex; gap: 8px; align-items: center; justify-content: flex-end; border-top: 1px solid var(--line); padding-top: 12px;">
+          <a href="/toy/{{ toy.id }}" class="room-toy-passport-btn">
+            <span>View Details</span>
+            <span class="btn-arrow" aria-hidden="true">↗</span>
+          </a>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <!-- Состояние: комната свободна -->
+    <div class="brand-glass-card" style="padding: 52px 24px; text-align: center; border-radius: 22px; margin-bottom: 40px; border: 1px dashed var(--line); background: var(--surface);">
+      <div style="font-size: 30px; color: var(--gold); margin-bottom: 12px;">◈</div>
+      <h2 style="color: var(--text); font-size: 26px; margin: 0 0 8px;">No exhibits are currently placed in this hall</h2>
+      <p style="color: var(--muted); font-size: 14px; max-width: 500px; margin: 0 auto; line-height: 1.55;">
+        This exhibition space is prepared for upcoming installations. Exhibits are assigned by the museum curator.
+      </p>
+    </div>
+    {% endif %}
+
+  </section>
+
+  {% else %}
+  <!-- =========================================================================
+       ОБЩИЙ ОБЗОР КАРТЫ ВСЕХ ЗАЛОВ МУЗЕЯ (КОГДА ЗАЛ НЕ ВЫБРАН)
+       ========================================================================= -->
+  <section class="all-rooms-overview">
+
+    <!-- Верхняя строка навигации -->
+    <div class="intake-top-row" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 10px;">
+      <a class="back-link" href="/">
+        <span aria-hidden="true">←</span> <span>Home</span>
+      </a>
+      <div class="catalog-count-badge" style="font-size: 12px; padding: 6px 14px; line-height: 1;">
+        <span class="eyebrow-dot"></span>
+        Halls: <b>{{ rooms.length }}</b>
+      </div>
+    </div>
+
+    <header class="page-header-editorial">
+      <div>
+        <p class="eyebrow">LOCATIONS · PHUKET · MOSCOW · SAINT PETERSBURG</p>
+        <h1>Museum Gallery Map</h1>
+        <p class="lead-m">Exhibition spaces and private depositories housing our permanent collection.</p>
+      </div>
+      <div class="page-header-meta">
+        <strong>{{ rooms.length }}</strong>
+        <span>spaces</span>
+      </div>
+    </header>
+
+    <!-- Фильтры по географии залов -->
+    <div class="map-filters-strip" id="buildingFilters" style="margin-bottom: 24px;">
+      <button type="button" class="map-filter-btn active-filter" onclick="filterRooms('all', this)">
+        <span class="btn-text">All Halls ({{ rooms.length }})</span>
+      </button>
+      <button type="button" class="map-filter-btn" onclick="filterRooms('phuket', this)">
+        <span class="btn-text">Phuket</span>
+      </button>
+      <button type="button" class="map-filter-btn" onclick="filterRooms('moscow', this)">
+        <span class="btn-text">Moscow</span>
+      </button>
+      <button type="button" class="map-filter-btn" onclick="filterRooms('spb', this)">
+        <span class="btn-text">Saint Petersburg</span>
+      </button>
+    </div>
+
+    <!-- Сетка комнат на карте музея -->
+    <div class="rooms-map-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 18px; margin-bottom: 34px;">
+      {% for r in rooms %}
+      {% set count = roomCounts[r.id] or roomCounts[r.name] or 0 %}
+      <div class="brand-glass-card room-map-card"
+           data-building="{{ r.building or 'Thailand, Phuket' }}"
+           data-room-name="{{ r.name }}"
+           onclick="window.location.href='/map/{{ r.id }}'"
+           style="padding: 22px; border-radius: 20px; position: relative; display: flex; flex-direction: column; justify-content: space-between; cursor: pointer; background: #fff; border: 1px solid var(--line);">
+        
+        <div class="brand-glass-sheen" aria-hidden="true"></div>
+
+        <div>
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 12px;">
+            <span style="font-size: 10.5px; font-weight: 600; letter-spacing: .12em; color: var(--muted); text-transform: uppercase;">
+              {{ r.building or 'Main Pavilion' }}
+            </span>
+            <span class="pill" style="font-size: 10.5px; padding: 3px 10px; background: {% if r.status == 'active' %}var(--mint-bg){% else %}var(--gold-bg){% endif %}; border-color: {% if r.status == 'active' %}var(--mint-line){% else %}var(--gold-line){% endif %}; color: {% if r.status == 'active' %}var(--mint){% else %}var(--gold){% endif %}; font-weight: 500; white-space: nowrap;">
+              {% if r.status == 'active' %}Exhibition{% elif r.status == 'depository' %}Depository{% else %}Rotation{% endif %}
+            </span>
+          </div>
+
+          <h3 style="font-family: var(--font-serif); font-weight: 500; font-size: 27px; line-height: 1.1; color: var(--text); margin: 0;">
+            {% if isAdmin %}{{ r.name }}{% else %}{{ (r.name) | visitor_hall(loop.index0) }}{% endif %}
+          </h3>
+          {% if isAdmin %}
+          <p style="font-size: 13px; line-height: 1.55; color: var(--muted); margin: 6px 0 0;">
+            {{ r.description or 'Museum exhibition space' }}
+          </p>
+          {% endif %}
+        </div>
+
+        <div style="border-top: 1px solid var(--line); padding-top: 14px; margin-top: 8px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+          <div style="display: flex; align-items: center; gap: 7px; min-width: 0;">
+            <span style="width: 7px; height: 7px; border-radius: 50%; background: {% if count > 0 %}var(--mint){% else %}var(--line){% endif %}; flex-shrink: 0;"></span>
+            <strong style="font-size: 12.5px; font-weight: 500; color: var(--text); white-space: nowrap; font-variant-numeric: tabular-nums;">
+              {% if count > 0 %}{{ count }} exhibits{% else %}<span style="color:var(--muted); font-weight:400;">Empty hall</span>{% endif %}
+            </strong>
+          </div>
+
+          <a href="/map/{{ r.id }}" class="room-inspect-btn" onclick="event.stopPropagation();">
+            <span class="inspect-text-full">Explore hall</span>
+            <span class="inspect-text-mobile">Explore</span>
+            <span class="btn-arrow" aria-hidden="true">→</span>
+          </a>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <!-- Раздел: Временно вывезенные экспонаты (показывается только в общем обзоре) -->
+    {% if loanedToys and loanedToys.length %}
+    <section class="loaned-toys-map-strip brand-glass-card" style="padding: 26px; border-radius: 22px; margin-bottom: 34px; background: var(--danger-bg); border: 1px solid var(--danger-line);">
+      <div class="brand-glass-sheen" aria-hidden="true"></div>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 18px; flex-wrap:wrap; gap:10px;">
+        <div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span style="font-size: 16px; color: var(--danger);">✈</span>
+            <h3 style="font-family: var(--font-serif); font-weight: 500; font-size: 26px; line-height: 1.15; color: var(--danger); margin: 0;">
+              Temporarily on Loan (Off-Site)
+            </h3>
+          </div>
+          <p style="font-size: 13px; color: var(--text); margin: 6px 0 0; opacity: .82;">
+            These exhibits are currently traveling for external exhibitions and are not occupying space in museum halls.
+          </p>
+        </div>
+
+        <span class="pill" style="background: #fff; border-color: var(--danger-line); color: var(--danger); font-size: 12px; font-weight: 600; padding: 5px 12px;">
+          On loan: {{ loanedToys.length }} pcs.
+        </span>
+      </div>
+
+      <div class="grid" style="grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 14px;">
+        {% for toy in loanedToys %}
+        <div style="padding: 16px; border-radius: 16px; background: #fff; border: 1px solid var(--danger-line); display:flex; flex-direction:column; justify-content:space-between;">
+          <div>
+            <div style="display:flex; justify-content:space-between; margin-bottom: 6px;">
+              {% if isAdmin and toy.inventory_number %}
+              <strong style="color:var(--gold); font-size:11px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;">{{ toy.inventory_number }}</strong>
+              {% else %}
+              <span></span>
+              {% endif %}
+              <span style="color:var(--danger); font-size:10px; font-weight:600; letter-spacing:.08em;">ON LOAN</span>
+            </div>
+            <h4 style="font-family: var(--font-serif); font-size:20px; font-weight:500; color:var(--text); margin:0 0 6px; line-height:1.15;">{{ toy.name }}</h4>
+            <p style="font-size:12px; color:var(--muted); margin:0 0 10px; line-height:1.45;">
+              Venue: <b style="color:var(--danger);">{{ toy.loan_destination or 'Exhibition' }}</b>
+              {% if toy.loan_reason %}<br>Reason: <em>{{ toy.loan_reason }}</em>{% endif %}
+              {% if toy.loan_expected_return_date %}<br>Return: {{ toy.loan_expected_return_date }}{% endif %}
+            </p>
+          </div>
+
+          <div style="border-top:1px solid var(--line); padding-top:10px; display:flex; justify-content:flex-end; align-items:center;">
+            <a href="/toy/{{ toy.id }}" class="room-toy-passport-btn">
+              <span>Details</span>
+              <span class="btn-arrow" aria-hidden="true">↗</span>
+            </a>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
+
+  </section>
+  {% endif %}
+
+</div>
+
+<script>
+function filterRooms(category, btn) {
+  const cards = document.querySelectorAll('.room-map-card');
+  const buttons = document.querySelectorAll('#buildingFilters .map-filter-btn, #buildingFilters .chip');
+  buttons.forEach(b => {
+    b.classList.remove('active', 'active-filter');
+    b.style.background = '';
+    b.style.borderColor = '';
+    b.style.color = '';
+  });
+  btn.classList.add('active', 'active-filter');
+
+  cards.forEach(card => {
+    const building = (card.getAttribute('data-building') || '').toLowerCase();
+    const name = (card.getAttribute('data-room-name') || '').toLowerCase();
+    if (category === 'all') {
+      card.style.display = 'flex';
+    } else if (category === 'phuket') {
+      card.style.display = (building.includes('phuket') || building.includes('thailand')) ? 'flex' : 'none';
+    } else if (category === 'moscow') {
+      card.style.display = (building.includes('москва') || name.includes('москва') || building.includes('moscow') || name.includes('moscow')) ? 'flex' : 'none';
+    } else if (category === 'spb') {
+      card.style.display = (building.includes('петербург') || name.includes('петербург') || building.includes('спб') || name.includes('спб') || building.includes('petersburg') || name.includes('petersburg') || building.includes('spb') || name.includes('spb')) ? 'flex' : 'none';
+    } else {
+      card.style.display = 'flex';
+    }
+  });
+}
+</script>
+{% endblock %}

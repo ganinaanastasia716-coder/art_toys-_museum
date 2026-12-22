@@ -1,0 +1,213 @@
+{% for toy in toys %}
+<tr
+  class="admin-registry-row"
+  id="registry-row-{{ toy.id }}"
+  data-toy-id="{{ toy.id }}"
+  data-toy-inv="{{ (toy.inventory_number or '')|lower }}"
+  data-toy-name="{{ (toy.name or '')|lower }}"
+  data-toy-brand="{{ (toy.brand or '')|lower }}"
+  data-toy-series="{{ (toy.series or '')|lower }}"
+  data-toy-hall="{{ (toy.hall or toy.location or '')|lower }}"
+  data-toy-box="{% if toy.has_box == true %}yes{% elif toy.has_box == false %}no{% else %}unknown{% endif %}"
+  data-toy-loan="{% if toy.is_on_loan %}loaned{% else %}present{% endif %}"
+  data-toy-dup="{% if toy.has_duplicates %}1{% else %}0{% endif %}"
+  data-toy-year="{{ toy.release_year or 0 }}"
+  data-toy-price="{{ toy.market_price or toy.purchase_price or 0 }}"
+  style="border-bottom: 1px solid var(--line); transition: background 0.15s;"
+  onmouseover="this.style.background='var(--surface)'"
+  onmouseout="this.style.background='transparent'"
+>
+  <!-- Фото превью + мобильный блок сведений -->
+  <td style="padding: 8px 14px; text-align: center; vertical-align: middle;">
+    <div class="reg-mobile-card-top">
+      <div class="reg-mobile-thumb-wrap" style="width: 50px; height: 50px; border-radius: 8px; overflow: hidden; background: var(--surface); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; padding: 2px;">
+        {% if toy.image_path %}
+        <img src="{{ url_for('photo', filename=toy.image_path) }}?v={{ now() }}" alt="{{ toy.name }}" style="width: 100%; height: 100%; object-fit: contain;" loading="lazy">
+        {% else %}
+        <span style="font-size: 18px; color: var(--gold); opacity: 0.5;">◈</span>
+        {% endif %}
+      </div>
+
+      <!-- Мобильный блок описания: отображается на экранах <= 768px -->
+      <div class="reg-mobile-info" style="display: none;">
+        <div class="reg-mobile-title">{{ toy.name or 'Без названия' }}</div>
+        <div class="reg-mobile-brand">
+          {{ toy.brand or '—' }}{% if toy.series %} · <span style="color: var(--muted);">{{ toy.series }}</span>{% endif %}
+        </div>
+        <div class="reg-mobile-badges">
+          <span style="font-family: monospace; font-size: 11px; color: var(--mint); background: var(--mint-bg); border: 1px solid var(--mint-line); padding: 2px 7px; border-radius: 6px; font-variant-numeric: tabular-nums;">
+            {{ toy.inventory_number or 'INV —' }}
+          </span>
+          {% if toy.market_price %}
+          <span style="font-size: 11px; font-weight: 700; color: var(--mint); background: var(--mint-bg); border: 1px solid var(--mint-line); padding: 2px 7px; border-radius: 6px; font-variant-numeric: tabular-nums;">
+            ${{ toy.market_price }}
+          </span>
+          {% elif toy.purchase_price %}
+          <span style="font-size: 11px; font-weight: 600; color: var(--gold); background: var(--gold-bg); border: 1px solid var(--gold-line); padding: 2px 7px; border-radius: 6px; font-variant-numeric: tabular-nums;">
+            ${{ toy.purchase_price }}
+          </span>
+          {% endif %}
+          {% if toy.has_box == true %}
+          <span style="font-size: 10.5px; color: var(--mint); background: var(--mint-bg); border: 1px solid var(--mint-line); padding: 2px 6px; border-radius: 6px;">
+            📦 Коробка
+          </span>
+          {% elif toy.has_box == false %}
+          <span style="font-size: 10.5px; color: var(--danger); background: var(--danger-bg); border: 1px solid var(--danger-line); padding: 2px 6px; border-radius: 6px;">
+            ✕ Без коробки
+          </span>
+          {% endif %}
+          {% if toy.has_duplicates %}
+          <span style="font-size: 10.5px; color: var(--lilac); background: var(--lilac-bg); border: 1px solid var(--lilac-line); padding: 2px 6px; border-radius: 6px;">
+            Дубликат ({{ toy.duplicates_count }})
+          </span>
+          {% endif %}
+        </div>
+        <div class="reg-mobile-location">
+          {% if toy.is_on_loan %}
+          <span style="color: var(--danger);">🚚 Вывоз: {{ toy.loan_destination or 'Выставка' }}</span>
+          {% else %}
+          <span>🏛 {{ toy.hall or toy.location or 'Зал фонда' }}</span>
+          {% if toy.rack or toy.display_case or toy.shelf or toy.slot %}
+          <span style="color: var(--muted);">· {{ [toy.rack, toy.display_case, toy.shelf, toy.slot]|select|join(', ') }}</span>
+          {% endif %}
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </td>
+
+  <!-- Инвентарный номер (десктоп) -->
+  <td class="desktop-only-cell" style="padding: 10px 14px; font-family: monospace; font-size: 12px; color: var(--mint); font-weight: 600; white-space: nowrap; vertical-align: middle; font-variant-numeric: tabular-nums;">
+    {{ toy.inventory_number or 'INV —' }}
+    {% if toy.has_duplicates %}
+    <div style="font-size: 9.5px; color: var(--lilac); font-family: var(--font-main); margin-top: 2px;">Дубликат ({{ toy.duplicates_count }})</div>
+    {% endif %}
+  </td>
+
+  <!-- Название и серия (десктоп) -->
+  <td class="desktop-only-cell col-toy-series" style="padding: 10px 14px; min-width: 290px; width: 34%; vertical-align: middle;">
+    <div class="reg-toy-title">
+      {{ toy.name or 'Без названия' }}
+    </div>
+    {% if toy.series %}
+    <div class="reg-toy-series-badge">
+      <span class="reg-toy-series-icon" aria-hidden="true">◈</span>
+      <span style="font-weight: 500;">{{ toy.series }}</span>
+    </div>
+    {% endif %}
+  </td>
+
+  <!-- Бренд (десктоп) -->
+  <td class="desktop-only-cell" style="padding: 10px 14px; vertical-align: middle; white-space: nowrap;">
+    <span style="font-size: 12px; font-weight: 600; color: var(--gold);">{{ toy.brand or '—' }}</span>
+  </td>
+
+  <!-- Размещение (десктоп) -->
+  <td class="desktop-only-cell" style="padding: 10px 14px; font-size: 12px; vertical-align: middle;">
+    {% if toy.is_on_loan %}
+    <span style="color: var(--danger); background: var(--danger-bg); border: 1px solid var(--danger-line); padding: 2px 7px; border-radius: 6px; font-size: 10.5px; white-space: nowrap;">
+      🚚 {{ toy.loan_destination or 'Вывоз' }}
+    </span>
+    {% else %}
+    <div style="color: var(--text); font-weight: 500; white-space: nowrap;">{{ toy.hall or toy.location or 'Зал фонда' }}</div>
+    {% if toy.shelf or toy.rack or toy.display_case %}
+    <div style="font-size: 10.5px; color: var(--muted); margin-top: 2px; line-height: 1.25;">
+      {{ [toy.rack, toy.display_case, toy.shelf, toy.slot]|select|join(', ') }}
+    </div>
+    {% endif %}
+    {% endif %}
+  </td>
+
+  <!-- Стоимость (десктоп) -->
+  <td class="desktop-only-cell" style="padding: 10px 14px; vertical-align: middle; white-space: nowrap; font-variant-numeric: tabular-nums;">
+    {% if toy.market_price %}
+    <div style="font-weight: 700; color: var(--mint); font-size: 13px;">${{ toy.market_price }}</div>
+    {% if toy.purchase_price %}
+    <div style="font-size: 10.5px; color: var(--muted);">зак. ${{ toy.purchase_price }}</div>
+    {% endif %}
+    {% elif toy.purchase_price %}
+    <div style="font-weight: 600; color: var(--gold); font-size: 12.5px;">${{ toy.purchase_price }}</div>
+    {% else %}
+    <span style="font-size: 11px; color: var(--muted);">—</span>
+    {% endif %}
+  </td>
+
+  <!-- Упаковка (десктоп) -->
+  <td class="desktop-only-cell" style="padding: 10px 14px; vertical-align: middle; white-space: nowrap;">
+    {% if toy.has_box == true %}
+    <span style="font-size: 11px; color: var(--mint); background: var(--mint-bg); border: 1px solid var(--mint-line); padding: 3px 8px; border-radius: 6px; white-space: nowrap;">
+      📦 Коробка
+    </span>
+    {% elif toy.has_box == false %}
+    <span style="font-size: 11px; color: var(--danger); background: var(--danger-bg); border: 1px solid var(--danger-line); padding: 3px 8px; border-radius: 6px; white-space: nowrap;">
+      ✕ Без коробки
+    </span>
+    {% else %}
+    <span style="font-size: 11px; color: var(--muted);">—</span>
+    {% endif %}
+  </td>
+
+  <!-- Действия (десктоп и мобильный) -->
+  <td style="padding: 8px 12px; text-align: right; vertical-align: middle; white-space: nowrap; width: 220px; min-width: 210px;">
+    <div class="row-actions-wrap">
+      <!-- 1. Редактировать -->
+      <button
+        type="button"
+        onclick="jumpToEditCard('{{ toy.id }}')"
+        class="row-btn row-btn-edit"
+        title="Редактировать карточку экспоната"
+        aria-label="Редактировать экспонат"
+      >
+        <span class="row-btn-icon">✏️</span><span class="row-btn-text">Править</span>
+      </button>
+
+      <!-- 2. Паспорт -->
+      <a
+        href="/toy/{{ toy.id }}"
+        target="_blank"
+        class="row-btn row-btn-passport"
+        title="Открыть музейный паспорт экспоната ↗"
+        aria-label="Музейный паспорт"
+      >
+        <span class="row-btn-icon">🏛️</span><span class="row-btn-text">Паспорт ↗</span>
+      </a>
+
+      <!-- 3. QR-код -->
+      <button
+        type="button"
+        class="row-btn row-btn-qr"
+        onclick="openCatalogQRModal(event, '{{ toy.id }}', '{{ (toy.inventory_number or '')|escape }}', '{{ (toy.name or '')|escape }}', '{{ (toy.brand or '')|escape }}')"
+        title="Сгенерировать инвентарный QR-код экспоната"
+        aria-label="QR-код"
+      >
+        <span class="row-btn-icon">📱</span><span class="row-btn-text">QR-код</span>
+      </button>
+
+      <!-- 4. QR-этикетка -->
+      <a
+        href="/toy/{{ toy.id }}/label"
+        target="_blank"
+        class="row-btn row-btn-label"
+        title="Открыть печатную музейную бирку с QR-кодом"
+        aria-label="Этикетка"
+      >
+        <span class="row-btn-icon">🏷️</span><span class="row-btn-text">Этикетка</span>
+      </a>
+
+      <!-- 5. Удалить -->
+      <button
+        type="button"
+        onclick="confirmDeleteToy('{{ toy.id }}', '{{ (toy.name or '')|escape }}', '{{ (toy.inventory_number or '')|escape }}')"
+        class="row-btn row-btn-delete"
+        title="Удалить этот экспонат из фонда музея"
+        aria-label="Удалить"
+      >
+        <span class="row-btn-icon">🗑️</span><span class="row-btn-text">Удалить</span>
+      </button>
+
+      <!-- Скрытая форма для надежной отправки удаления -->
+      <form id="delete-form-{{ toy.id }}" action="/admin/toy/{{ toy.id }}/delete" method="post" style="display: none;"></form>
+    </div>
+  </td>
+</tr>
+{% endfor %}

@@ -1,0 +1,24 @@
+{
+  "name": "popov-toy-museum",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Popov Toy Museum — Digital collectible toy museum catalog",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "build": "echo 'Build successful'",
+    "lint": "node --check server.js data/store.js services/telegramBot.js services/firebaseService.js services/toyRecognizer.js services/visualMatcher.js services/exhibitionView.js"
+  },
+  "dependencies": {
+    "@google/genai": "^2.4.0",
+    "cookie-parser": "^1.4.7",
+    "express": "^4.21.2",
+    "express-session": "^1.18.1",
+    "firebase": "^13.0.0",
+    "heic-convert": "^2.1.0",
+    "multer": "^1.4.5-lts.1",
+    "nunjucks": "^3.2.4",
+    "qrcode": "^1.5.4",
+    "sharp": "^0.35.5"
+  }
+}
