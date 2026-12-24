@@ -35,6 +35,35 @@ let lastQuotaMessage = '';
 const missingMediaCache = new Map();
 const MISSING_MEDIA_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
+// Короткий серверный кэш чтений Firestore: TTL + объединение параллельных запросов.
+const firestoreReadCache = new Map();
+async function cachedFirestoreRead(key, ttlMs, loader, fallback = []) {
+  const now = Date.now();
+  const current = firestoreReadCache.get(key);
+  if (current && current.value !== undefined && now < current.expiresAt) return current.value;
+  if (current?.promise) return current.promise;
+  const promise = Promise.resolve().then(loader).then(value => {
+    firestoreReadCache.set(key, { value, expiresAt: Date.now() + ttlMs });
+    return value;
+  }).catch(err => {
+    console.warn(`[Firestore cache] Read failed for ${key}:`, err?.message || err);
+    return current && current.value !== undefined ? current.value : fallback;
+  });
+  firestoreReadCache.set(key, { ...(current || {}), promise });
+  try { return await promise; }
+  finally {
+    const latest = firestoreReadCache.get(key);
+    if (latest?.promise === promise) {
+      firestoreReadCache.set(key, latest.value !== undefined ? { value: latest.value, expiresAt: latest.expiresAt } : {});
+    }
+  }
+}
+function invalidateFirestoreReadCache(...keys) {
+  for (const key of keys) firestoreReadCache.delete(key);
+}
+const CATALOG_READ_CACHE_TTL_MS = 60 * 1000;
+
+
 function computeQuotaResetTimestamp() {
   const now = new Date();
   try {
@@ -422,21 +451,14 @@ export async function moveToyBetweenRooms(toyId, toRoomId, newSpot = {}, reason 
 // -------------------------------------------------------------
 
 export async function getAllToyItems() {
-  if (isFirestoreQuotaExceeded()) return [];
-  const firestore = getDb();
-  if (!firestore) return [];
-  try {
+  if (isFirestoreQuotaExceeded()) return firestoreReadCache.get('toy_items')?.value || [];
+  return cachedFirestoreRead('toy_items', CATALOG_READ_CACHE_TTL_MS, async () => {
+    const firestore = getDb();
+    if (!firestore) return firestoreReadCache.get('toy_items')?.value || [];
     const snap = await getDocs(collection(firestore, 'toy_items'));
-    const list = [];
-    snap.forEach(d => list.push({ id: d.id, ...d.data() }));
-    return list;
-  } catch (err) {
-    handlePossibleQuotaError(err, 'getAllToyItems');
-    console.warn('Error reading toy_items from Firestore:', err.message);
-    return [];
-  }
+    return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  }, firestoreReadCache.get('toy_items')?.value || []);
 }
-
 export async function getToyItemById(id) {
   if (isFirestoreQuotaExceeded()) return null;
   const firestore = getDb();
@@ -673,6 +695,7 @@ export async function saveToyItem(id, itemData, itemsCount = null, options = {})
   });
   try {
     await setDoc(docRef, payload, { merge: true });
+    invalidateFirestoreReadCache('toy_items');
     // Прямое обновление кэша здоровья: успешная запись подтверждает работоспособность БД без лишних проверочных чтений
     healthCache = {
       ok: true,
@@ -707,6 +730,7 @@ export async function saveToyModel(modelId, modelData, options = {}) {
   });
   try {
     await setDoc(docRef, payload, { merge: true });
+    invalidateFirestoreReadCache('toy_models');
     healthCache = {
       ok: true,
       databaseId: 'ai-studio-popovtoymuseum-c6d4bec6-d963-43af-8302-414999d326c0',
@@ -745,6 +769,7 @@ export async function deleteToyItemFromFirestore(id, itemsCount = null) {
   if (!firestore) return;
   try {
     await deleteDoc(doc(firestore, 'toy_items', String(id)));
+    invalidateFirestoreReadCache('toy_items', 'packagings', 'packaging:item:' + String(id));
     // Delete any associated packaging document
     const q = query(
       collection(firestore, 'packagings'),
@@ -764,19 +789,14 @@ export async function deleteToyItemFromFirestore(id, itemsCount = null) {
 }
 
 export async function getAllToyModels() {
-  const firestore = getDb();
-  if (!firestore) return [];
-  try {
+  if (isFirestoreQuotaExceeded()) return firestoreReadCache.get('toy_models')?.value || [];
+  return cachedFirestoreRead('toy_models', CATALOG_READ_CACHE_TTL_MS, async () => {
+    const firestore = getDb();
+    if (!firestore) return firestoreReadCache.get('toy_models')?.value || [];
     const snap = await getDocs(collection(firestore, 'toy_models'));
-    const list = [];
-    snap.forEach(d => list.push({ id: d.id, ...d.data() }));
-    return list;
-  } catch (err) {
-    console.warn('Error reading toy_models from Firestore:', err.message);
-    return [];
-  }
+    return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  }, firestoreReadCache.get('toy_models')?.value || []);
 }
-
 export async function seedCatalogToFirestore(store, initialToys = []) {
   if (!initialToys || initialToys.length === 0) return;
   console.log('Explicitly seeding catalog to Firestore upon admin request...');
@@ -1816,40 +1836,25 @@ export async function checkFirebaseHealth(force = false) {
 // УПАКОВКА (PACKAGING)
 // -------------------------------------------------------------
 export async function getPackagingForItem(itemId) {
-  if (isFirestoreQuotaExceeded()) return null;
-  const firestore = getDb();
-  if (!firestore) return null;
-  try {
-    const q = query(
-      collection(firestore, 'packagings'),
-      where('item_id', '==', String(itemId))
-    );
+  const cacheKey = 'packaging:item:' + String(itemId);
+  if (isFirestoreQuotaExceeded()) return firestoreReadCache.get(cacheKey)?.value ?? null;
+  return cachedFirestoreRead(cacheKey, CATALOG_READ_CACHE_TTL_MS, async () => {
+    const firestore = getDb();
+    if (!firestore) return null;
+    const q = query(collection(firestore, 'packagings'), where('item_id', '==', String(itemId)));
     const snap = await getDocs(q);
-    if (snap.empty) return null;
-    return { id: snap.docs[0].id, ...snap.docs[0].data() };
-  } catch (err) {
-    handlePossibleQuotaError(err, 'getPackagingForItem');
-    console.warn('Error reading packaging:', err.message);
-    return null;
-  }
+    return snap.empty ? null : { id: snap.docs[0].id, ...snap.docs[0].data() };
+  }, firestoreReadCache.get(cacheKey)?.value ?? null);
 }
-
 export async function getAllPackagings() {
-  if (isFirestoreQuotaExceeded()) return [];
-  const firestore = getDb();
-  if (!firestore) return [];
-  try {
+  if (isFirestoreQuotaExceeded()) return firestoreReadCache.get('packagings')?.value || [];
+  return cachedFirestoreRead('packagings', CATALOG_READ_CACHE_TTL_MS, async () => {
+    const firestore = getDb();
+    if (!firestore) return firestoreReadCache.get('packagings')?.value || [];
     const snap = await getDocs(collection(firestore, 'packagings'));
-    const list = [];
-    snap.forEach(d => list.push({ id: d.id, ...d.data() }));
-    return list;
-  } catch (err) {
-    handlePossibleQuotaError(err, 'getAllPackagings');
-    console.warn('Error fetching all packagings:', err.message);
-    return [];
-  }
+    return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  }, firestoreReadCache.get('packagings')?.value || []);
 }
-
 export async function savePackagingForItem(itemId, invNumberOrData, optionalData) {
   if (isFirestoreQuotaExceeded()) return null;
   const firestore = getDb();
@@ -1890,6 +1895,7 @@ export async function savePackagingForItem(itemId, invNumberOrData, optionalData
       updated_at: new Date().toISOString()
     };
     await setDoc(docRef, payload, { merge: true });
+    invalidateFirestoreReadCache('packagings', 'packaging:item:' + String(itemId));
     const syncRes = await updateSyncState(firestore);
     if (syncRes && !syncRes.success) {
       console.warn(`[Packaging] Packaging for item #${itemId} saved, but sync version update failed (${syncRes.error}). Flagged for retry.`);
